@@ -60,6 +60,7 @@ export default function Home(){
   const [myInstallments,setMyInstallments]=useState<any[]>([]);
   const [customerNotifications,setCustomerNotifications]=useState<any[]>([]);
   const [customerTab,setCustomerTab]=useState("overview");
+  const [projectPanel,setProjectPanel]=useState("location");
   const [customerDataLoading,setCustomerDataLoading]=useState(false);
   const [adminReservations,setAdminReservations]=useState<any[]>([]);
   const [adminReservationsLoading,setAdminReservationsLoading]=useState(false);
@@ -264,6 +265,7 @@ export default function Home(){
         await ensureCustomerAccount(data.user.id,"",profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
         await refreshCustomerReservations();
         await refreshCustomerInstallments();
+        await refreshCustomerNotifications();
       }
       const staff=profile.role!=="customer";
       if(staff) await refreshAdminReservations();
@@ -375,15 +377,19 @@ export default function Home(){
         <section className="form-card project-showcase">
           <div className="section-kicker">تعرف على المشروع</div>
           <h2>مشروع الارتقاء العقاري – الحديدة</h2>
-          <p className="sub">مشروع من مجموعة إنطلاقة للاستثمار العقاري. يمكنك الاطلاع على الموقع والمخطط والصور ومقاطع الفيديو قبل إنشاء حساب أو تقديم طلب حجز.</p>
-          <div className="request"><b>موقع المشروع</b><p>محافظة الحديدة – شرق شارع جيزان، جهة جميش، منطقة المريخ، وعلى امتداد الطريق التجاري 160 متر الرابط بين شارع جيزان وكيلو 16.</p><a className="back" href="https://www.google.com/maps/search/?api=1&query=مشروع+الارتقاء+العقاري+الحديدة+شارع+جيزان" target="_blank" rel="noopener noreferrer">البحث عن موقع المشروع على خرائط Google</a><p className="sub">الخريطة تفتح بحثاً عن موقع المشروع؛ يلزم تثبيت الإحداثيات الدقيقة من إدارة المشروع قبل اعتماد دبوس نهائي.</p></div>
-          <div className="request"><b>المخطط المعتمد</b><p>اطلع على تقسيمات القطع والشوارع والخدمات قبل اختيار الأرض.</p>{planUrl?<a className="back" href={planUrl} target="_blank" rel="noopener noreferrer" download="مخطط-مشروع-الارتقاء.pdf">عرض / تنزيل مخطط المشروع PDF</a>:<span className="status">سيظهر المخطط بعد رفعه من إدارة الشركة</span>}</div>
-          <h3>صور من المشروع</h3>
-          {projectMedia.filter(m=>m.type.startsWith("image/")).length>0?<div className="project-media-grid">{projectMedia.filter(m=>m.type.startsWith("image/")).map(m=><a href={m.url} target="_blank" rel="noopener noreferrer" key={m.name}><img src={m.url} alt="صورة من مشروع الارتقاء العقاري" loading="lazy"/></a>)}</div>:<div className="empty">ستظهر صور المشروع هنا بعد رفعها من إدارة الشركة.</div>}
-          <h3>مقاطع فيديو عن المشروع</h3>
-          {projectMedia.filter(m=>m.type.startsWith("video/")).length>0?<div className="project-video-grid">{projectMedia.filter(m=>m.type.startsWith("video/")).map(m=><article className="request" key={m.name}><video src={m.url} controls playsInline preload="metadata"/><p>مشروع الارتقاء العقاري – الحديدة</p></article>)}</div>:<div className="empty">ستظهر مقاطع الفيديو هنا بعد رفعها من إدارة الشركة.</div>}
+          <p className="sub">اختر الأيقونة التي تريدها لعرض تفاصيل المشروع. يمكنك التصفح دون تسجيل الدخول.</p>
+          <div className="project-action-grid">
+            <button type="button" className={projectPanel==="location"?"project-action active":"project-action"} onClick={()=>setProjectPanel("location")}><span>📍</span><b>موقع المشروع</b><small>الموقع والاتجاهات</small></button>
+            <button type="button" className={projectPanel==="plan"?"project-action active":"project-action"} onClick={()=>setProjectPanel("plan")}><span>🗺️</span><b>مخطط المشروع</b><small>عرض المخطط المعتمد</small></button>
+            <button type="button" className={projectPanel==="photos"?"project-action active":"project-action"} onClick={()=>setProjectPanel("photos")}><span>🖼️</span><b>صور المشروع</b><small>مشاهدة الصور</small></button>
+            <button type="button" className={projectPanel==="videos"?"project-action active":"project-action"} onClick={()=>setProjectPanel("videos")}><span>🎬</span><b>مقاطع الفيديو</b><small>مشاهدة ميدانية</small></button>
+          </div>
+          {projectPanel==="location"&&<div className="project-panel"><h3>📍 موقع مشروع الارتقاء</h3><p>محافظة الحديدة – شرق شارع جيزان، جهة جميش، منطقة المريخ، وعلى امتداد الطريق التجاري 160 متر الرابط بين شارع جيزان وكيلو 16.</p><a className="primary project-link" href="https://www.google.com/maps/search/?api=1&query=مشروع+الارتقاء+العقاري+الحديدة+شارع+جيزان" target="_blank" rel="noopener noreferrer">فتح الموقع على خرائط Google</a><p className="sub">الخريطة تفتح بحثاً عن الموقع؛ يلزم تثبيت الإحداثيات الدقيقة من إدارة المشروع قبل اعتماد دبوس نهائي.</p></div>}
+          {projectPanel==="plan"&&<div className="project-panel"><h3>🗺️ مخطط المشروع المعتمد</h3><p>اطلع على تقسيمات القطع والشوارع والخدمات قبل اختيار الأرض.</p>{planUrl?<a className="primary project-link" href={planUrl} target="_blank" rel="noopener noreferrer">عرض / تنزيل مخطط المشروع PDF</a>:<div className="empty">سيظهر المخطط هنا بعد رفعه من إدارة الشركة.</div>}</div>}
+          {projectPanel==="photos"&&<div className="project-panel"><h3>🖼️ صور المشروع</h3>{projectMedia.filter(m=>m.type.startsWith("image/")).length>0?<div className="project-media-grid">{projectMedia.filter(m=>m.type.startsWith("image/")).map(m=><a href={m.url} target="_blank" rel="noopener noreferrer" key={m.name}><img src={m.url} alt="صورة من مشروع الارتقاء العقاري" loading="lazy"/></a>)}</div>:<div className="empty">لم تُنشر صور للمشروع حتى الآن.</div>}</div>}
+          {projectPanel==="videos"&&<div className="project-panel"><h3>🎬 مقاطع فيديو المشروع</h3>{projectMedia.filter(m=>m.type.startsWith("video/")).length>0?<div className="project-video-grid">{projectMedia.filter(m=>m.type.startsWith("video/")).map(m=><article className="request" key={m.name}><video src={m.url} controls playsInline preload="metadata"/><p>مشروع الارتقاء العقاري – الحديدة</p></article>)}</div>:<div className="empty">لم تُنشر مقاطع فيديو للمشروع حتى الآن.</div>}</div>}
           <button className="primary" onClick={()=>{setStep(0);document.getElementById("booking-start")?.scrollIntoView({behavior:"smooth"});}}>ابدأ خطوات الحجز</button>
-          <p className="sub">مشاهدة معلومات المشروع متاحة للجميع دون تسجيل. إنشاء الحساب مطلوب فقط للحجز الإلكتروني ومتابعة الطلبات.</p>
+          <p className="sub">مشاهدة معلومات المشروع متاحة للجميع. يلزم إنشاء حساب عميل للحجز الإلكتروني ومتابعة الطلبات والإشعارات.</p>
         </section>
         {signedIn&&signedRole==="customer"&&<section className="form-card">
           <div className="section-kicker">حساب العميل</div><h2>مرحباً {signedName}</h2>
