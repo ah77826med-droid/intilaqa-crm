@@ -31,6 +31,10 @@ export default function Home(){
   const [planBusy,setPlanBusy]=useState(false);
   const [planMessage,setPlanMessage]=useState("");
   const [planUrl,setPlanUrl]=useState("");
+  const [projectMedia,setProjectMedia]=useState<{name:string;url:string;type:string}[]>([]);
+  const [mediaFiles,setMediaFiles]=useState<File[]>([]);
+  const [mediaBusy,setMediaBusy]=useState(false);
+  const [mediaMessage,setMediaMessage]=useState("");
   const [authError,setAuthError]=useState("");
   const [signedIn,setSignedIn]=useState(false);
   const [signedName,setSignedName]=useState("");
@@ -91,6 +95,12 @@ export default function Home(){
         setMode(profile.role==="customer"?"customer":"admin");
         setSignedIn(true);
       })();
+    }
+    if(supabase){
+      void supabase.storage.from("project-media").list("alirtqaa",{limit:100}).then(({data,error})=>{
+        if(!alive||error)return;
+        setProjectMedia((data||[]).map(file=>({name:file.name,url:supabase.storage.from("project-media").getPublicUrl("alirtqaa/"+file.name).data.publicUrl,type:file.metadata?.mimetype||""})));
+      });
     }
     if(supabase){
       void supabase.storage.from("project-files").list("alirtqaa").then(({data,error})=>{
@@ -244,6 +254,22 @@ export default function Home(){
     }finally{setAuthBusy(false);}
   }
 
+  async function uploadProjectMedia(){
+    if(!supabase||!mediaFiles.length)return;
+    setMediaBusy(true);setMediaMessage("");
+    try{
+      for(const file of mediaFiles){
+        const path="alirtqaa/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
+        if(error)throw error;
+      }
+      const {data,error}=await supabase.storage.from("project-media").list("alirtqaa",{limit:100});
+      if(error)throw error;
+      setProjectMedia((data||[]).map(file=>({name:file.name,url:supabase.storage.from("project-media").getPublicUrl("alirtqaa/"+file.name).data.publicUrl,type:file.metadata?.mimetype||""})));
+      setMediaFiles([]);setMediaMessage("تم نشر الصور ومقاطع الفيديو في واجهة المشروع العامة.");
+    }catch(e){setMediaMessage(e instanceof Error?e.message:"تعذر رفع الوسائط.");}
+    finally{setMediaBusy(false);}
+  }
   async function uploadProjectPlan(){
     setPlanMessage("");
     if(!supabase||!planFile){setPlanMessage("اختر ملف مخطط PDF أولاً.");return;}
