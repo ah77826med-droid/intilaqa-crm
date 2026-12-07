@@ -53,6 +53,9 @@ export default function Home(){
   const [cloudPlots,setCloudPlots]=useState<any[]>([]);
   const [cloudLoading,setCloudLoading]=useState(false);
   const [myReservations,setMyReservations]=useState<any[]>([]);
+  const [myInstallments,setMyInstallments]=useState<any[]>([]);
+  const [customerTab,setCustomerTab]=useState("overview");
+  const [customerDataLoading,setCustomerDataLoading]=useState(false);
   const [adminReservations,setAdminReservations]=useState<any[]>([]);
   const [adminReservationsLoading,setAdminReservationsLoading]=useState(false);
   const [publicProjectsLoading,setPublicProjectsLoading]=useState(true);
@@ -65,6 +68,27 @@ export default function Home(){
       if(alive){if(!error)setPublicProjects((data||[]) as PublicProject[]);setPublicProjectsLoading(false);}
     }
     void loadPublicProjects();
+    if(supabase){
+      void (async()=>{
+        const {data:{session}}=await supabase.auth.getSession();
+        if(!alive||!session?.user)return;
+        const {data:profile,error}=await supabase.from("profiles").select("full_name,role,active").eq("id",session.user.id).single();
+        if(!alive||error||!profile?.active){await supabase.auth.signOut();return;}
+        const email=session.user.email||"";
+        if(profile.role==="customer"){
+          try{
+            await ensureCustomerAccount(session.user.id,email,profile.full_name||"",String(session.user.user_metadata?.phone||""),String(session.user.user_metadata?.city||"الحديدة"));
+            await refreshCustomerReservations();
+            await refreshCustomerInstallments();
+          }catch(e){if(alive)setNotice(e instanceof Error?e.message:"تعذر تحميل ملف العميل.");}
+        }else{await refreshAdminReservations();}
+        if(!alive)return;
+        setSignedName(profile.full_name||email||"مستخدم إنطلاقة");
+        setSignedRole(profile.role);
+        setMode(profile.role==="customer"?"customer":"admin");
+        setSignedIn(true);
+      })();
+    }
     if(supabase){
       void supabase.storage.from("project-files").list("alirtqaa").then(({data,error})=>{
         if(!alive||error)return;
@@ -123,8 +147,23 @@ export default function Home(){
   }
   async function refreshCustomerReservations(){
     if(!supabase)return;
-    const {data,error}=await supabase.from("reservations").select("id,status,created_at,plot_id").order("created_at",{ascending:false});
-    if(!error)setMyReservations(data||[]);
+    setCustomerDataLoading(true);
+    try{
+      const {data,error}=await supabase.from("reservations").select("id,status,created_at,plot_id,plots(plot_code,block_no,area_m2,street_width_m,price_yer,first_payment_yer,monthly_installment_yer,projects(name,city))").order("created_at",{ascending:false});
+      if(error)throw error;
+      setMyReservations(data||[]);
+    }catch(e){setNotice(e instanceof Error?e.message:"تعذر تحميل طلباتك.");}
+    finally{setCustomerDataLoading(false);}
+  }
+  async function refreshCustomerInstallments(){
+    if(!supabase)return;
+    const {data:reservations,error}=await supabase.from("reservations").select("id").order("created_at",{ascending:false});
+    if(error)throw error;
+    const ids=(reservations||[]).map((r:any)=>r.id);
+    if(!ids.length){setMyInstallments([]);return;}
+    const {data,error:scheduleError}=await supabase.from("payment_schedules").select("id,reservation_id,due_date,amount_yer,status").in("reservation_id",ids).order("due_date");
+    if(scheduleError)throw scheduleError;
+    setMyInstallments(data||[]);
   }
   async function registerCustomer(){
     setAuthError("");
@@ -158,6 +197,7 @@ export default function Home(){
       if(profile.role==="customer"){
         await ensureCustomerAccount(data.user.id,email,profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
         await refreshCustomerReservations();
+        await refreshCustomerInstallments();
       }
       const staff=profile.role!=="customer";
       if(staff) await refreshAdminReservations();
@@ -167,7 +207,8 @@ export default function Home(){
       setSignedRole(profile.role);
       setMode(staff?"admin":"customer");
       setSignedIn(true);
-      setNotice("تم تسجيل الدخول بنجاح.");
+      setCustomerTab("overview");
+      setNotice("تم تسجيل الدخول بنجاح. سيبقى الحساب مسجلاً على هذا الجهاز حتى تختار تسجيل الخروج أو تنتهي صلاحية الجلسة.");
     }catch(e){
       setAuthError(e instanceof Error?e.message:"تعذر تسجيل الدخول. تحقق من البيانات وحاول مجدداً.");
       await supabase.auth.signOut();
@@ -196,7 +237,7 @@ export default function Home(){
 
   async function signOut(){
     if(supabase) await supabase.auth.signOut();
-    setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);
+    setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);setMyReservations([]);setMyInstallments([]);
   }
   async function submit(){
     if(!signedIn||signedRole!=="customer"){setAuthError("سجّل الدخول إلى حساب العميل من أسفل الصفحة أولاً، ثم أرسل طلب الحجز.");setNotice("يلزم تسجيل الدخول لإرسال طلب الحجز.");return;}
@@ -229,6 +270,7 @@ export default function Home(){
       setStep(4);setNotice("تم إرسال طلب الحجز إلى الشركة بنجاح."+documentWarning);
       if(selectedProjectId) await loadProjectPlots(selectedProjectId);
       await refreshCustomerReservations();
+      await refreshCustomerInstallments();
     }catch(e){setNotice(e instanceof Error?e.message:"تعذر تنفيذ الحجز. حدّث الصفحة وحاول مجدداً.");}
     finally{setCloudLoading(false);}
   }
@@ -248,6 +290,15 @@ export default function Home(){
           <div><span className="eyebrow">مجموعة إنطلاقة للاستثمار العقاري</span><h1>امتلك أرضك<br/><em>بخطوات واضحة</em></h1><p>استعرض المشاريع، اختر القطعة المناسبة، وقدّم طلب الحجز إلكترونياً.</p></div>
           <div className="hero-stamp"><strong>INTILAQA</strong><span>REAL ESTATE</span><small>YOUR PROPERTY JOURNEY</small></div>
         </section>
+        {signedIn&&signedRole==="customer"&&<section className="form-card">
+          <div className="section-kicker">حساب العميل</div><h2>مرحباً {signedName}</h2>
+          <div className="project-list">{[["overview","ملخص حسابي"],["requests","متابعة طلب الحجز"],["installments","مواعيد سداد الأقساط"],["assets","أصولي والقطع المحجوزة"]].map(([key,label])=><button key={key} className="mode" onClick={()=>{setCustomerTab(key);if(key==="requests")void refreshCustomerReservations();if(key==="installments"){void refreshCustomerReservations();void refreshCustomerInstallments();}if(key==="assets")void refreshCustomerReservations();}}>{label}</button>)}</div>
+          {customerTab==="overview"&&<><div className="admin-stats"><div><b>{myReservations.length}</b><span>طلبات الحجز</span></div><div><b>{myReservations.filter(r=>["approved","converted"].includes(r.status)).length}</b><span>قطع معتمدة</span></div><div><b>{myInstallments.filter(i=>i.status!=="paid").length}</b><span>أقساط متبقية</span></div></div><p className="sub">تابع طلباتك ومواعيد السداد والقطع التي تم اعتماد حجزها باسمك.</p></>}
+          {customerTab==="requests"&&<><h3>حالة طلبات الحجز</h3>{customerDataLoading?<div className="empty">جارٍ تحميل طلباتك...</div>:myReservations.length===0?<div className="empty">لا توجد طلبات حجز مسجلة على حسابك.</div>:<div className="request-list">{myReservations.map(r=><article className="request" key={r.id}><b>{r.plots?.projects?.name||"مشروع إنطلاقة"}</b><p>بلك {r.plots?.block_no||"—"} · قطعة {r.plots?.plot_code||"—"} · {r.plots?.area_m2||"—"} م²</p><p>تاريخ الطلب: {new Date(r.created_at).toLocaleDateString("ar-YE")}</p><span className="status">{({pending_review:"بانتظار مراجعة الشركة",approved:"تم اعتماد الحجز",rejected:"تم رفض الطلب",cancelled:"ملغي",converted:"تم استكمال التملك"} as Record<string,string>)[r.status]||r.status}</span></article>)}</div>}</>}
+          {customerTab==="installments"&&<><h3>كشف مواعيد سداد الأقساط</h3>{myInstallments.length===0?<div className="empty">لم تصدر إدارة الشركة جدول أقساط لحسابك حتى الآن. سيظهر هنا تاريخ الاستحقاق والمبلغ وحالة كل قسط بعد إدخال الجدول واعتماده.</div>:<div className="request-list">{myInstallments.map(i=><article className="request" key={i.id}><p>موعد السداد: <b>{new Date(i.due_date+"T00:00:00").toLocaleDateString("ar-YE")}</b></p><p>قيمة القسط: <b>{money(Number(i.amount_yer))}</b></p><span className="status">{({due:"مستحق",partially_paid:"مسدد جزئياً",paid:"مسدد",overdue:"متأخر"} as Record<string,string>)[i.status]||i.status}</span></article>)}</div>}</>}
+          {customerTab==="assets"&&<><h3>أصولي والقطع المحجوزة</h3>{myReservations.filter(r=>["approved","converted"].includes(r.status)).length===0?<div className="empty">لا توجد قطع معتمدة أو مملوكة مسجلة باسمك حتى الآن. الطلبات قيد المراجعة تظهر في متابعة الطلبات وليست أصولاً معتمدة.</div>:<div className="request-list">{myReservations.filter(r=>["approved","converted"].includes(r.status)).map(r=><article className="request" key={r.id}><b>{r.plots?.projects?.name||"مشروع إنطلاقة"}</b><p>بلك {r.plots?.block_no||"—"} · قطعة {r.plots?.plot_code||"—"}</p><p>المساحة: {r.plots?.area_m2||"—"} م² · الشارع: {r.plots?.street_width_m||"—"} م</p><p>قيمة القطعة: {money(Number(r.plots?.price_yer||0))}</p><span className="status">{r.status==="converted"?"تم استكمال التملك":"حجز معتمد"}</span></article>)}</div>}</>}
+          <button className="back" onClick={()=>{void refreshCustomerReservations();void refreshCustomerInstallments();}}>تحديث بيانات حسابي</button>
+        </section>}
         <div className="steps">{["بيانات العميل","اختيار المشروع","اختيار القطعة","إجراءات الحجز","تأكيد الطلب"].map((s,i)=><div key={s} className={step===i?"step active":step>i?"step done":"step"}><b>{i+1}</b><span>{s}</span></div>)}</div>
         {step===0&&<section className="form-card"><div className="section-kicker">ابدأ رحلتك</div><h2>بيانات العميل</h2><p className="sub">أدخل بياناتك للانتقال إلى المشاريع ومتابعة طلبات الحجز.</p><div className="form-grid"><label>الاسم الكامل<input value={name} onChange={e=>setName(e.target.value)} placeholder="مثال: محمد أحمد"/></label><label>رقم الهاتف<input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" placeholder="رقم تجريبي"/></label><label>المدينة<select value={city} onChange={e=>setCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></div><button className="primary" disabled={!name.trim()||!phone.trim()} onClick={()=>setStep(1)}>متابعة إلى المشاريع <span>←</span></button></section>}
         {step===1&&<section className="form-card"><div className="section-kicker">المشاريع المتاحة</div><h2>اختر المشروع العقاري</h2>{publicProjectsLoading?<div className="empty">جارٍ تحميل المشاريع...</div>:publicProjects.length===0?<div className="empty">لا توجد مشاريع منشورة حالياً. ستظهر المشاريع بعد إضافتها واعتمادها من إدارة الشركة.</div>:<div className="project-list">{publicProjects.map(p=><article className="project-card" key={p.id}><div className="project-info"><span className="status">{p.city}</span><h3>{p.name}</h3><p>{p.description||"تفاصيل المشروع متاحة من إدارة الشركة."}</p>{planUrl&&<a className="back" href={planUrl} target="_blank" rel="noopener noreferrer" download="مخطط-مشروع-الارتقاء.pdf">تنزيل مخطط المشروع PDF</a>}<button className="primary" onClick={async()=>{setProject(p.name);setSelectedProjectId(p.id);await loadProjectPlots(p.id);setStep(2);}}>عرض القطع المتاحة ←</button></div></article>)}</div>}<button className="back" onClick={()=>setStep(0)}>رجوع</button></section>}
