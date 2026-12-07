@@ -16,6 +16,9 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Build web application
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build
       - uses: actions/setup-java@v4
         with:
