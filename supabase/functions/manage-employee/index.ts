@@ -18,20 +18,19 @@ serve(async (req) => {
     if (!owner?.active || owner.role !== "owner") return json({ error:"هذه العملية متاحة للمالك فقط" },403);
     const body = await req.json();
     const full_name = String(body.full_name || "").trim();
-    const phoneRaw = String(body.phone || "").replace(/[\\s()-]/g,"");
-    const phone = phoneRaw.startsWith("+") ? phoneRaw : (phoneRaw.startsWith("967") ? "+"+phoneRaw : "+967"+phoneRaw.replace(/^0/,""));
+    const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
     const role = String(body.role || "");
     const allowed = ["general_manager","finance_manager","accountant","sales","customer_service"];
-    if (!full_name || !/^\\+9677\\d{8}$/.test(phone) || password.length < 10 || !allowed.includes(role))
-      return json({ error:"تحقق من الاسم ورقم الهاتف اليمني وكلمة المرور (10 أحرف على الأقل) والدور الوظيفي" },400);
-    const { data, error } = await admin.auth.admin.createUser({ phone, password, phone_confirm:true, user_metadata:{ full_name } });
+    if (!full_name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 10 || !allowed.includes(role))
+      return json({ error:"تحقق من الاسم والبريد الإلكتروني وكلمة المرور (10 أحرف على الأقل) والدور الوظيفي" },400);
+    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm:true, user_metadata:{ full_name } });
     if (error) return json({ error:error.message },400);
-    const { error: profileError } = await admin.from("profiles").update({ full_name, phone, role, active:true }).eq("id",data.user.id);
+    const { error: profileError } = await admin.from("profiles").update({ full_name, role, active:true }).eq("id",data.user.id);
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
       return json({ error:"تعذر إعداد صلاحيات الحساب: "+profileError.message },500);
     }
-    return json({ success:true, user_id:data.user.id, phone, role });
+    return json({ success:true, user_id:data.user.id, email, role });
   } catch (e) { return json({ error:e instanceof Error ? e.message : "خطأ غير متوقع" },500); }
 });
