@@ -15,8 +15,6 @@ export default function Home(){
   const [mode,setMode]=useState<"customer"|"admin">("customer");
   const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
   const [authEmail,setAuthEmail]=useState("");
-  const [otpPending,setOtpPending]=useState(false);
-  const [otpCode,setOtpCode]=useState("");
   const [authPassword,setAuthPassword]=useState("");
   const [authAction,setAuthAction]=useState<"login"|"register">("login");
   const [registerName,setRegisterName]=useState("");
@@ -188,34 +186,27 @@ export default function Home(){
     if(scheduleError)throw scheduleError;
     setMyInstallments(data||[]);
   }
+  function normalizeLocalYemenPhone(value:string){
+    const digits=value.replace(/\D/g,"");
+    return /^7\d{8}$/.test(digits)?digits:"";
+  }
+  function phoneLoginEmail(localPhone:string){return localPhone+"@phone.intilaqa.invalid";}
   async function registerCustomer(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
-    const localPhone=authEmail.replace(/\D/g,"");
-    const normalizedPhone=/^7\d{8}$/.test(localPhone)?"+967"+localPhone:"";
-    if(!registerName.trim()||!normalizedPhone||authPassword.length<8){setAuthError("أدخل الاسم ورقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة، وكلمة مرور من 8 أحرف على الأقل.");return;}
+    const localPhone=normalizeLocalYemenPhone(authEmail);
+    if(!registerName.trim()||!localPhone||authPassword.length<8){setAuthError("أدخل الاسم ورقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة، وكلمة مرور من 8 أحرف على الأقل.");return;}
     setAuthBusy(true);
     try{
-      const {data,error}=await supabase.auth.signUp({phone:normalizedPhone,password:authPassword,options:{data:{full_name:registerName.trim(),phone:normalizedPhone,city:registerCity}}});
-      if(error) throw error;
-      if(data.session && data.user){
-        await ensureCustomerAccount(data.user.id,"",registerName.trim(),normalizedPhone,registerCity);
-        setAuthError("تم إنشاء الحساب برقم الهاتف بنجاح. يمكنك تسجيل الدخول.");
-        setAuthAction("login");
-      }else{
-        throw new Error("لم يُنشأ الحساب دون مصادقة. يجب على مسؤول Supabase تعطيل خيار تأكيد رقم الهاتف (Confirm phone) حتى يتم إنشاء الحساب مباشرة دون SMS.");
-      }
+      const loginEmail=phoneLoginEmail(localPhone);
+      const {data,error}=await supabase.auth.signUp({email:loginEmail,password:authPassword,options:{data:{full_name:registerName.trim(),phone:localPhone,city:registerCity,login_method:"phone"}}});
+      if(error)throw error;
+      if(!data.user)throw new Error("تعذر إنشاء حساب العميل.");
+      if(!data.session)throw new Error("يلزم تعطيل تأكيد البريد الإلكتروني في Supabase حتى يتم إنشاء الحساب دون أي رمز تحقق.");
+      await ensureCustomerAccount(data.user.id,loginEmail,registerName.trim(),localPhone,registerCity);
+      setAuthError("تم إنشاء حسابك بنجاح برقم الهاتف. يمكنك الآن تسجيل الدخول.");
+      setAuthAction("login");setAuthPassword("");
     }catch(e){setAuthError(e instanceof Error?e.message:"تعذر إنشاء الحساب.");}
-    finally{setAuthBusy(false);}
-  }
-  async function verifyCustomerPhoneOtp(){
-    if(!supabase)return;
-    const raw=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
-    const phone=/^7\d{8}$/.test(raw)?"+967"+raw:raw;
-    if(!/^\+\d{8,15}$/.test(phone)||!/^\d{6}$/.test(otpCode.trim())){setAuthError("تحقق من رقم الهاتف ورمز التحقق المكوّن من 6 أرقام.");return;}
-    setAuthBusy(true);setAuthError("");
-    try{const {data,error}=await supabase.auth.verifyOtp({phone,token:otpCode.trim(),type:"sms"});if(error)throw error;if(!data.user)throw new Error("لم يكتمل تأكيد رقم الهاتف.");await ensureCustomerAccount(data.user.id,"",registerName.trim()||String(data.user.user_metadata?.full_name||""),phone,registerCity);setOtpPending(false);setOtpCode("");setAuthAction("login");setAuthError("تم تأكيد رقم الهاتف وإنشاء الحساب. يمكنك الآن تسجيل الدخول.");}
-    catch(e){setAuthError(e instanceof Error?e.message:"تعذر تأكيد رقم الهاتف.");}
     finally{setAuthBusy(false);}
   }
   async function signIn(){
@@ -224,17 +215,16 @@ export default function Home(){
     if(!authEmail.trim()||!authPassword){setAuthError(authMode==="customer"?"أدخل رقم الهاتف وكلمة المرور.":"أدخل البريد الإلكتروني وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
-      const localPhone=authEmail.replace(/\D/g,"");
-      const phone=/^7\d{8}$/.test(localPhone)?"+967"+localPhone:"";
-      if(authMode==="customer"&&!phone)throw new Error("أدخل رقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة.");
-      const email=authEmail.trim().toLowerCase();
-      const {data,error}=await supabase.auth.signInWithPassword(authMode==="customer"?{phone,password:authPassword}:{email,password:authPassword});
+      const localPhone=normalizeLocalYemenPhone(authEmail);
+      if(authMode==="customer"&&!localPhone)throw new Error("أدخل رقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة.");
+      const email=authMode==="customer"?phoneLoginEmail(localPhone):authEmail.trim().toLowerCase();
+      const {data,error}=await supabase.auth.signInWithPassword({email,password:authPassword});
       if(error) throw error;
       const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
       if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
       if(!profile?.active) throw new Error("هذا الحساب موقوف. يرجى التواصل مع إدارة الشركة.");
       if(profile.role==="customer"){
-        await ensureCustomerAccount(data.user.id,"",profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.phone||data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
+        await ensureCustomerAccount(data.user.id,"",profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
         await refreshCustomerReservations();
         await refreshCustomerInstallments();
       }
@@ -242,7 +232,7 @@ export default function Home(){
       if(staff) await refreshAdminReservations();
       if(authMode==="admin"&&!staff) throw new Error("هذا الحساب ليس لديه صلاحية دخول إدارة الشركة.");
       if(authMode==="customer"&&staff) throw new Error("هذا حساب موظف. اختر بوابة إدارة الشركة.");
-      setSignedName(profile.full_name||data.user.email||data.user.phone||"مستخدم إنطلاقة");
+      setSignedName(profile.full_name||data.user.user_metadata?.full_name||data.user.email||"مستخدم إنطلاقة");
       setSignedRole(profile.role);
       setMode(staff?"admin":"customer");
       setSignedIn(true);
