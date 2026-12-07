@@ -191,9 +191,9 @@ export default function Home(){
   async function registerCustomer(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
-    const phone=authEmail.replace(/[\\s()-]/g,"").replace(/^0(7\\d{8})$/,"+967$1");
-    const normalizedPhone=/^7\\d{8}$/.test(phone)?"+967"+phone:phone;
-    if(!registerName.trim()||!/^\\+\\d{8,15}$/.test(normalizedPhone)||authPassword.length<8){setAuthError("أدخل الاسم ورقم هاتف صحيحاً وكلمة مرور من 8 أحرف على الأقل.");return;}
+    const phone=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
+    const normalizedPhone=/^7\d{8}$/.test(phone)?"+967"+phone:phone;
+    if(!registerName.trim()||!/^\+\d{8,15}$/.test(normalizedPhone)||authPassword.length<8){setAuthError("أدخل الاسم ورقم هاتف صحيحاً وكلمة مرور من 8 أحرف على الأقل.");return;}
     setAuthBusy(true);
     try{
       const {data,error}=await supabase.auth.signUp({phone:normalizedPhone,password:authPassword,options:{data:{full_name:registerName.trim(),phone:normalizedPhone,city:registerCity}}});
@@ -211,9 +211,9 @@ export default function Home(){
   }
   async function verifyCustomerPhoneOtp(){
     if(!supabase)return;
-    const raw=authEmail.replace(/[\\s()-]/g,"").replace(/^0(7\\d{8})$/,"+967$1");
-    const phone=/^7\\d{8}$/.test(raw)?"+967"+raw:raw;
-    if(!/^\\+\\d{8,15}$/.test(phone)||!/^\\d{6}$/.test(otpCode.trim())){setAuthError("تحقق من رقم الهاتف ورمز التحقق المكوّن من 6 أرقام.");return;}
+    const raw=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
+    const phone=/^7\d{8}$/.test(raw)?"+967"+raw:raw;
+    if(!/^\+\d{8,15}$/.test(phone)||!/^\d{6}$/.test(otpCode.trim())){setAuthError("تحقق من رقم الهاتف ورمز التحقق المكوّن من 6 أرقام.");return;}
     setAuthBusy(true);setAuthError("");
     try{const {data,error}=await supabase.auth.verifyOtp({phone,token:otpCode.trim(),type:"sms"});if(error)throw error;if(!data.user)throw new Error("لم يكتمل تأكيد رقم الهاتف.");await ensureCustomerAccount(data.user.id,"",registerName.trim()||String(data.user.user_metadata?.full_name||""),phone,registerCity);setOtpPending(false);setOtpCode("");setAuthAction("login");setAuthError("تم تأكيد رقم الهاتف وإنشاء الحساب. يمكنك الآن تسجيل الدخول.");}
     catch(e){setAuthError(e instanceof Error?e.message:"تعذر تأكيد رقم الهاتف.");}
@@ -225,9 +225,9 @@ export default function Home(){
     if(!authEmail.trim()||!authPassword){setAuthError(authMode==="customer"?"أدخل رقم الهاتف وكلمة المرور.":"أدخل البريد الإلكتروني وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
-      const rawPhone=authEmail.replace(/[\\s()-]/g,"").replace(/^0(7\\d{8})$/,"+967$1");
-      const phone=/^7\\d{8}$/.test(rawPhone)?"+967"+rawPhone:rawPhone;
-      if(authMode==="customer"&&!/^\\+\\d{8,15}$/.test(phone))throw new Error("أدخل رقم هاتف صحيحاً مثل 7xxxxxxxx أو +9677xxxxxxxx.");
+      const rawPhone=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
+      const phone=/^7\d{8}$/.test(rawPhone)?"+967"+rawPhone:rawPhone;
+      if(authMode==="customer"&&!/^\+\d{8,15}$/.test(phone))throw new Error("أدخل رقم هاتف صحيحاً مثل 7xxxxxxxx أو +9677xxxxxxxx.");
       const email=authEmail.trim().toLowerCase();
       const {data,error}=await supabase.auth.signInWithPassword(authMode==="customer"?{phone,password:authPassword}:{email,password:authPassword});
       if(error) throw error;
