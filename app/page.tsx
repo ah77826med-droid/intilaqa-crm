@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 type Plot = { id:string; block:string; area:number; street:number; price:number; first:number; monthly:number; status:"متاحة"|"محجوزة تجريبياً" };
 type Request = { id:string; customer:string; phone:string; city:string; project:string; plot:Plot; accepted:boolean; idFile:string; receiptFile:string; status:string; created:string };
@@ -15,6 +16,14 @@ const money=(n:number)=>new Intl.NumberFormat("ar-YE").format(n)+" ر.ي";
 
 export default function Home(){
   const [mode,setMode]=useState<"customer"|"admin">("customer");
+  const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
+  const [authEmail,setAuthEmail]=useState("");
+  const [authPassword,setAuthPassword]=useState("");
+  const [authBusy,setAuthBusy]=useState(false);
+  const [authError,setAuthError]=useState("");
+  const [signedIn,setSignedIn]=useState(false);
+  const [signedName,setSignedName]=useState("");
+  const [signedRole,setSignedRole]=useState<string>("");
   const [step,setStep]=useState(0);
   const [name,setName]=useState("");
   const [phone,setPhone]=useState("");
@@ -37,6 +46,34 @@ export default function Home(){
     }catch{}
   },[]);
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
+  async function signIn(){
+    setAuthError("");
+    if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة. يرجى مراجعة إعدادات البناء.");return;}
+    if(!authEmail.trim()||!authPassword){setAuthError("أدخل البريد الإلكتروني أو رقم الهاتف وكلمة المرور.");return;}
+    setAuthBusy(true);
+    try{
+      const {data,error}=await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+      if(error) throw error;
+      const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
+      if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
+      if(!profile?.active) throw new Error("هذا الحساب موقوف. يرجى التواصل مع إدارة الشركة.");
+      const staff=profile.role!=="customer";
+      if(authMode==="admin"&&!staff) throw new Error("هذا الحساب ليس لديه صلاحية دخول إدارة الشركة.");
+      if(authMode==="customer"&&staff) throw new Error("هذا حساب موظف. اختر بوابة إدارة الشركة.");
+      setSignedName(profile.full_name||data.user.email||"مستخدم إنطلاقة");
+      setSignedRole(profile.role);
+      setMode(staff?"admin":"customer");
+      setSignedIn(true);
+      setNotice("تم تسجيل الدخول بنجاح.");
+    }catch(e){
+      setAuthError(e instanceof Error?e.message:"تعذر تسجيل الدخول. تحقق من البيانات وحاول مجدداً.");
+      await supabase.auth.signOut();
+    }finally{setAuthBusy(false);}
+  }
+  async function signOut(){
+    if(supabase) await supabase.auth.signOut();
+    setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);
+  }
   function submit(){
     if(!selected||!name.trim()||!phone.trim()||!accepted||!idFile||!receiptFile){setNotice("أكمل البيانات والموافقة وارفق اسمي الملفين التجريبيين قبل الإرسال.");return;}
     const id="INT-"+String(Date.now()).slice(-7);
@@ -53,10 +90,34 @@ export default function Home(){
     setRequests([]);setPlots(initialPlots);setSelected(null);setStep(0);setAccepted(false);setIdFile("");setReceiptFile("");setLastId("");
     setNotice("تمت إعادة بيانات التجربة إلى حالتها الأولى.");
   }
+  if(!signedIn) return <main className="portal auth-portal" dir="rtl">
+    <section className="auth-shell">
+      <div className="auth-brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA</div><div className="brand-sub">مجموعة إنطلاقة للاستثمار العقاري</div></div></div>
+      <div className="auth-intro"><span className="eyebrow">منصة إنطلاقة العقارية</span><h1>مرحباً بك في<br/><em>نظام إنطلاقة</em></h1><p>اختر بوابتك للدخول إلى حسابك ومتابعة خدماتك العقارية.</p></div>
+      <div className="auth-choices">
+        <button type="button" className={authMode==="customer"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("customer");setAuthError("");}}>
+          <span className="auth-icon">♙</span><strong>بوابة العميل</strong><small>متابعة الأراضي والعقود والأقساط والمدفوعات</small><b>دخول العملاء ←</b>
+        </button>
+        <button type="button" className={authMode==="admin"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("admin");setAuthError("");}}>
+          <span className="auth-icon">▦</span><strong>إدارة الشركة</strong><small>إدارة المشاريع والقطع والحجوزات والموظفين والحسابات</small><b>دخول الإدارة والموظفين ←</b>
+        </button>
+      </div>
+      <div className="auth-form">
+        <div className="section-kicker">{authMode==="customer"?"تسجيل دخول العميل":"تسجيل دخول الإدارة والموظفين"}</div>
+        <h2>{authMode==="customer"?"الدخول إلى حسابك":"الدخول إلى لوحة الشركة"}</h2>
+        <label>البريد الإلكتروني<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
+        <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
+        {authError&&<div className="auth-error" role="alert">{authError}</div>}
+        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signIn}>{authBusy?"جارٍ التحقق...":"تسجيل الدخول"}</button>
+        <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
+      </div>
+      <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
+    </section>
+  </main>;
   return <main className="portal" dir="rtl">
     <header className="portal-head">
       <div className="brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA</div><div className="brand-sub">منصة التملك العقاري</div></div></div>
-      <div className="head-actions"><span className="demo-chip">نسخة تجريبية</span><button className={mode==="customer"?"mode active":"mode"} onClick={()=>setMode("customer")}>بوابة العميل</button><button className={mode==="admin"?"mode active":"mode"} onClick={()=>setMode("admin")}>إدارة الشركة</button></div>
+      <div className="head-actions"><span className="demo-chip">نسخة تجريبية</span><span className="signed-user">{signedName} · {signedRole}</span><button className="mode" onClick={signOut}>تسجيل الخروج</button></div>
     </header>
     <div className="portal-wrap">
       {mode==="customer"?<>
