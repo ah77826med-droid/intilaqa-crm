@@ -218,9 +218,10 @@ alter table public.receipts enable row level security;
 -- Employees can view profiles; customers can view only their own profile.
 create policy "profiles_read_own_or_staff" on public.profiles for select
 using (id = auth.uid() or public.is_staff());
-create policy "profiles_update_own_or_manager" on public.profiles for update
-using (id = auth.uid() or public.current_app_role() in ('owner','general_manager'))
-with check (id = auth.uid() or public.current_app_role() in ('owner','general_manager'));
+-- Profile role and active status are administrator-controlled; no self-service role edits.
+create policy "profiles_update_managers_only" on public.profiles for update
+using (public.current_app_role() in ('owner','general_manager'))
+with check (public.current_app_role() in ('owner','general_manager'));
 
 create policy "projects_read_active_or_staff" on public.projects for select
 using (active = true or public.is_staff());
