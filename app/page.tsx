@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "../lib/supabase";
 
 type Plot = { id:string; block:string; area:number; street:number; price:number; first:number; monthly:number; status:"متاحة"|"محجوزة تجريبياً" };
 type Request = { id:string; customer:string; phone:string; city:string; project:string; plot:Plot; accepted:boolean; idFile:string; receiptFile:string; status:string; created:string };
