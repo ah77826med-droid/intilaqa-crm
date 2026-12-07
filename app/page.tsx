@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 type Plot = { id:string; block:string; area:number; street:number; price:number; first:number; monthly:number; status:"متاحة"|"محجوزة تجريبياً" };
+type PublicProject = { id:string; name:string; city:string; description:string|null };
 type Request = { id:string; customer:string; phone:string; city:string; project:string; plot:Plot; accepted:boolean; idFile:string; receiptFile:string; status:string; created:string };
 
 const initialPlots:Plot[] = [
@@ -47,13 +48,23 @@ export default function Home(){
   const [requests,setRequests]=useState<Request[]>([]);
   const [lastId,setLastId]=useState("");
   const [notice,setNotice]=useState("هذه بيئة تجريبية؛ لا تستخدم بيانات أو مستندات حقيقية.");
+  const [publicProjects,setPublicProjects]=useState<PublicProject[]>([]);
+  const [publicProjectsLoading,setPublicProjectsLoading]=useState(true);
   useEffect(()=>{
+    let alive=true;
+    async function loadPublicProjects(){
+      if(!supabase){if(alive)setPublicProjectsLoading(false);return;}
+      const {data,error}=await supabase.from("projects").select("id,name,city,description").eq("active",true).order("created_at",{ascending:false});
+      if(alive){if(!error)setPublicProjects((data||[]) as PublicProject[]);setPublicProjectsLoading(false);}
+    }
+    void loadPublicProjects();
     try{
       const saved=localStorage.getItem("intilaqa-demo-requests");
       const savedPlots=localStorage.getItem("intilaqa-demo-plots");
       if(saved) setRequests(JSON.parse(saved));
       if(savedPlots) setPlots(JSON.parse(savedPlots));
     }catch{}
+    return ()=>{alive=false;};
   },[]);
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
   async function registerCustomer(){
@@ -142,6 +153,24 @@ export default function Home(){
         {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
         <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
       </div>
+      <section className="form-card public-preview">
+        <div className="section-kicker">تعرّف على مشاريعنا</div>
+        <h2>المشاريع العقارية</h2>
+        <p className="sub">يمكنك استعراض المشاريع المتاحة والتعرّف عليها دون إنشاء حساب أو تسجيل دخول.</p>
+        {publicProjectsLoading?<div className="empty">جارٍ تحميل المشاريع...</div>:publicProjects.length===0?<div className="empty">لا توجد مشاريع منشورة حالياً. سيتم عرض المشاريع هنا بعد إضافتها وتفعيل نشرها من إدارة الشركة.</div>:<div className="project-list">{publicProjects.map(item=><article className="project-card" key={item.id}><div className="project-info"><span className="status">مشروع متاح للتعرّف</span><h3>{item.name}</h3><p>{item.city}{item.description?" · "+item.description:""}</p></div></article>)}</div>}
+      </section>
+      <section className="form-card public-steps">
+        <div className="section-kicker">رحلتك نحو التملك</div>
+        <h2>خطوات التملك</h2>
+        <div className="steps-list">
+          <article><b>1</b><div><strong>استعراض المشاريع</strong><p>تعرّف على المشاريع ومواقعها وتفاصيلها المنشورة.</p></div></article>
+          <article><b>2</b><div><strong>اختيار قطعة الأرض</strong><p>راجع المساحة والموقع والسعر وخطة السداد المعلنة.</p></div></article>
+          <article><b>3</b><div><strong>التواصل مع الشركة</strong><p>اطلب معاينة المشروع وتأكد من توفر القطعة وشروط التملك.</p></div></article>
+          <article><b>4</b><div><strong>استكمال إجراءات الحجز</strong><p>قدّم بياناتك ومستنداتك عبر القنوات الرسمية بعد التأكد من التفاصيل.</p></div></article>
+          <article><b>5</b><div><strong>مراجعة العقد واستلام الوثائق</strong><p>راجع العقد والدفعات والوثائق الرسمية قبل التوقيع والسداد.</p></div></article>
+        </div>
+        <p className="notice">استعراض المشاريع وخطوات التملك متاح للجميع. يلزم تسجيل الدخول عند استخدام الخدمات الشخصية مثل متابعة الحجوزات والعقود والمدفوعات.</p>
+      </section>
       <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
     </section>
   </main>;
