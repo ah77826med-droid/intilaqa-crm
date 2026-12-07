@@ -70,8 +70,12 @@ export default function Home(){
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
   async function ensureCustomerAccount(userId:string,email:string,fullName:string,phoneValue:string,cityValue:string){
     if(!supabase)return;
-    const {error}=await supabase.from("customer_accounts").upsert({user_id:userId,full_name:fullName,email,phone:phoneValue,city:cityValue},{onConflict:"user_id"});
-    if(error)throw error;
+    const {data:existing,error:readError}=await supabase.from("customer_accounts").select("id").eq("user_id",userId).maybeSingle();
+    if(readError)throw readError;
+    if(!existing){
+      const {error:insertError}=await supabase.from("customer_accounts").insert({user_id:userId,full_name:fullName,email,phone:phoneValue,city:cityValue});
+      if(insertError)throw insertError;
+    }
   }
   async function loadProjectPlots(projectId:string){
     if(!supabase)return;
