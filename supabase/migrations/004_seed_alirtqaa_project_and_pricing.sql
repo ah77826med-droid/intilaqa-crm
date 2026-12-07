@@ -33,6 +33,8 @@ create policy "price_tiers_manage_management" on public.project_price_tiers
 for all using (public.has_app_role(array['owner','general_manager']::public.app_role[]))
 with check (public.has_app_role(array['owner','general_manager']::public.app_role[]));
 
+create unique index if not exists projects_name_city_unique on public.projects(name, city);
+
 insert into public.projects(name, city, description, active)
 values (
   'مشروع الارتقاء العقاري',
@@ -40,7 +42,7 @@ values (
   'شمال شرق شارع جيزان، مباشرة على شارع 160 متراً التجاري والاقتصادي الرابط بين شارع جيزان وكيلو 16.',
   true
 )
-on conflict do nothing;
+on conflict (name, city) do update set description=excluded.description, active=true;
 
 insert into public.project_price_tiers
 (project_id, tier_code, area_label, area_m2, street_width_m, price_yer, first_payment_yer, monthly_installment_yer)
