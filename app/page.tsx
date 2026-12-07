@@ -19,6 +19,10 @@ export default function Home(){
   const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
   const [authEmail,setAuthEmail]=useState("");
   const [authPassword,setAuthPassword]=useState("");
+  const [authAction,setAuthAction]=useState<"login"|"register">("login");
+  const [registerName,setRegisterName]=useState("");
+  const [registerPhone,setRegisterPhone]=useState("");
+  const [registerCity,setRegisterCity]=useState("الحديدة");
   const [authBusy,setAuthBusy]=useState(false);
   const [employeeName,setEmployeeName]=useState("");
   const [employeeEmail,setEmployeeEmail]=useState("");
@@ -52,6 +56,24 @@ export default function Home(){
     }catch{}
   },[]);
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
+  async function registerCustomer(){
+    setAuthError("");
+    if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
+    const email=authEmail.trim().toLowerCase();
+    if(!registerName.trim()||!email||authPassword.length<8){setAuthError("أدخل الاسم والبريد وكلمة مرور من 8 أحرف على الأقل.");return;}
+    setAuthBusy(true);
+    try{
+      const {data,error}=await supabase.auth.signUp({email,password:authPassword,options:{data:{full_name:registerName.trim(),phone:registerPhone.trim(),city:registerCity}}});
+      if(error) throw error;
+      if(data.session && data.user){
+        const {error:accountError}=await supabase.from("customer_accounts").upsert({user_id:data.user.id,full_name:registerName.trim(),email,phone:registerPhone.trim(),city:registerCity},{onConflict:"user_id"});
+        if(accountError) throw accountError;
+        setAuthError("تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.");
+      }else setAuthError("تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع لتسجيل الدخول.");
+      setAuthAction("login");
+    }catch(e){setAuthError(e instanceof Error?e.message:"تعذر إنشاء الحساب.");}
+    finally{setAuthBusy(false);}
+  }
   async function signIn(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة. يرجى مراجعة إعدادات البناء.");return;}
@@ -110,12 +132,14 @@ export default function Home(){
         </button>
       </div>
       <div className="auth-form">
-        <div className="section-kicker">{authMode==="customer"?"تسجيل دخول العميل":"تسجيل دخول الإدارة والموظفين"}</div>
-        <h2>{authMode==="customer"?"الدخول إلى حسابك":"الدخول إلى لوحة الشركة"}</h2>
+        <div className="section-kicker">{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"تسجيل دخول العميل"):"تسجيل دخول الإدارة والموظفين"}</div>
+        <h2>{authMode==="customer"?(authAction==="register"?"أنشئ حسابك بالبريد الإلكتروني":"الدخول إلى حسابك"):"الدخول إلى لوحة الشركة"}</h2>
+        {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف (اختياري)<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>
         <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
         <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
         {authError&&<div className="auth-error" role="alert">{authError}</div>}
-        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signIn}>{authBusy?"جارٍ التحقق...":"تسجيل الدخول"}</button>
+        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
+        {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
         <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
       </div>
       <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
