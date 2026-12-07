@@ -1,32 +1,78 @@
 "use client";
-import { useState } from "react";
-const navItems = [["⌂","الرئيسية"],["♙","العملاء"],["◎","العملاء المحتملون"],["▦","المشاريع العقارية"],["▤","قطع الأراضي"],["▣","الحجوزات والعقود"],["＄","الأقساط والتحصيل"],["☷","المهام والمتابعات"],["▥","التقارير"],["⚙","الإعدادات"]];
-export default function Home() {
-  const [active,setActive] = useState("الرئيسية");
-  const isHome = active === "الرئيسية";
-  return <main className="shell">
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA CRM</div><div className="brand-sub">مجموعة إنطلاقة للاستثمار العقاري</div></div></div>
-      <div><div className="nav-title">القائمة الرئيسية</div><nav className="nav">{navItems.map(([icon,label])=><button key={label} className={active===label?"active":""} onClick={()=>setActive(label)}><span>{icon}</span>{label}</button>)}</nav></div>
-      <div className="side-foot">نظام إدارة الأعمال العقارية<br/>الإصدار التجريبي 0.1.0</div>
-    </aside>
-    <section className="main">
-      <header className="topbar"><div className="crumb">لوحة التحكم　/　{active}</div><div className="user"><div className="avatar">إ</div><span className="user-label">إدارة مجموعة إنطلاقة</span></div></header>
-      <div className="content">{isHome ? <>
-        <div className="welcome"><div><h1>مرحباً بك في إنطلاقة CRM</h1><p>نظرة عامة على أعمالك العقارية ومتابعة فريق المبيعات</p></div><div className="date">لوحة متابعة الأعمال</div></div>
-        <div className="stats">
-          <div className="stat"><div className="stat-head">إجمالي العملاء <span className="stat-icon">♙</span></div><strong>0</strong><small>يتم تحديثها بعد إدخال بيانات العملاء</small></div>
-          <div className="stat"><div className="stat-head">العملاء المحتملون <span className="stat-icon">◎</span></div><strong>0</strong><small>فرص البيع قيد المتابعة</small></div>
-          <div className="stat"><div className="stat-head">الحجوزات النشطة <span className="stat-icon">▣</span></div><strong>0</strong><small>الحجوزات المسجلة في النظام</small></div>
-          <div className="stat"><div className="stat-head">إجمالي المشاريع <span className="stat-icon">▦</span></div><strong>0</strong><small>المشاريع العقارية المسجلة</small></div>
-        </div>
-        <div className="grid-main">
-          <section className="panel"><div className="panel-head"><h2>الوصول السريع</h2><span className="muted">اختر القسم المطلوب</span></div><div className="quick">{navItems.slice(1,7).map(([icon,label])=><button key={label} onClick={()=>setActive(label)}><span className="quick-icon">{icon}</span><span><b>{label}</b><small>فتح وإدارة {label}</small></span></button>)}</div></section>
-          <section className="panel"><div className="panel-head"><h2>آخر النشاطات</h2><span className="muted">سجل النظام</span></div><div className="activity"><div className="activity-item"><span className="dot"/><div><b>تم تجهيز لوحة التحكم</b><small>نظام INTILAQA CRM جاهز للبدء بإعداد البيانات</small></div></div><div className="activity-item"><span className="dot"/><div><b>الأقسام الأساسية</b><small>العملاء، المشاريع، الأراضي، الحجوزات والتحصيل</small></div></div><div className="activity-item"><span className="dot"/><div><b>الخطوة القادمة</b><small>إعداد قاعدة البيانات وتسجيل دخول المستخدمين</small></div></div></div></section>
-        </div>
-        <div className="notice">تنبيه: هذه نسخة واجهة أولية ببيانات تجريبية فقط. لم يتم ربطها بعد بقاعدة بيانات أو تفعيل حسابات المستخدمين والحفظ السحابي.</div>
-      </> : <div className="page-placeholder"><div style={{fontSize:34,marginBottom:12}}>✦</div><h2 style={{color:"#0b1730",margin:"0 0 8px"}}>{active}</h2><p>هذا القسم ضمن خطة التطوير. سيتم تفعيل النماذج وقاعدة البيانات والصلاحيات في المراحل التالية.</p><button onClick={()=>setActive("الرئيسية")} style={{marginTop:12,border:0,borderRadius:9,padding:"10px 18px",background:"#0b1730",color:"#fff"}}>العودة للرئيسية</button></div>}</div>
-      <nav className="bottom-nav">{navItems.slice(0,5).map(([icon,label])=><button key={label} className={active===label?"active":""} onClick={()=>setActive(label)}><span>{icon}</span>{label}</button>)}</nav>
-    </section>
+
+import { useEffect, useMemo, useState } from "react";
+
+type Plot = { id:string; block:string; area:number; street:number; price:number; first:number; monthly:number; status:"متاحة"|"محجوزة تجريبياً" };
+type Request = { id:string; customer:string; phone:string; city:string; project:string; plot:Plot; accepted:boolean; idFile:string; receiptFile:string; status:string; created:string };
+
+const initialPlots:Plot[] = [
+  {id:"A-01",block:"15",area:132,street:10,price:1320000,first:20000,monthly:13000,status:"متاحة"},
+  {id:"A-02",block:"15",area:176,street:10,price:1760000,first:20000,monthly:17400,status:"متاحة"},
+  {id:"B-04",block:"13",area:176,street:12,price:2000000,first:20000,monthly:20000,status:"متاحة"},
+  {id:"B-05",block:"13",area:220,street:12,price:2500000,first:25000,monthly:25000,status:"متاحة"}
+];
+const money=(n:number)=>new Intl.NumberFormat("ar-YE").format(n)+" ر.ي";
+
+export default function Home(){
+  const [mode,setMode]=useState<"customer"|"admin">("customer");
+  const [step,setStep]=useState(0);
+  const [name,setName]=useState("");
+  const [phone,setPhone]=useState("");
+  const [city,setCity]=useState("الحديدة");
+  const [project,setProject]=useState("مشروع الارتقاء العقاري - الحديدة");
+  const [plots,setPlots]=useState<Plot[]>(initialPlots);
+  const [selected,setSelected]=useState<Plot|null>(null);
+  const [accepted,setAccepted]=useState(false);
+  const [idFile,setIdFile]=useState("");
+  const [receiptFile,setReceiptFile]=useState("");
+  const [requests,setRequests]=useState<Request[]>([]);
+  const [lastId,setLastId]=useState("");
+  const [notice,setNotice]=useState("هذه بيئة تجريبية؛ لا تستخدم بيانات أو مستندات حقيقية.");
+  useEffect(()=>{
+    try{
+      const saved=localStorage.getItem("intilaqa-demo-requests");
+      const savedPlots=localStorage.getItem("intilaqa-demo-plots");
+      if(saved) setRequests(JSON.parse(saved));
+      if(savedPlots) setPlots(JSON.parse(savedPlots));
+    }catch{}
+  },[]);
+  const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
+  function submit(){
+    if(!selected||!name.trim()||!phone.trim()||!accepted||!idFile||!receiptFile){setNotice("أكمل البيانات والموافقة وارفق اسمي الملفين التجريبيين قبل الإرسال.");return;}
+    const id="INT-"+String(Date.now()).slice(-7);
+    const request:Request={id,customer:name,phone,city,project,plot:selected,accepted,idFile,receiptFile,status:"بانتظار مراجعة الشركة",created:new Date().toLocaleString("ar-YE")};
+    const next=[request,...requests];
+    const nextPlots=plots.map(p=>p.id===selected.id?{...p,status:"محجوزة تجريبياً" as const}:p);
+    setRequests(next);setPlots(nextPlots);setLastId(id);
+    localStorage.setItem("intilaqa-demo-requests",JSON.stringify(next));
+    localStorage.setItem("intilaqa-demo-plots",JSON.stringify(nextPlots));
+    setStep(4);setNotice("تم إنشاء طلب الحجز التجريبي بنجاح.");
+  }
+  function resetDemo(){
+    localStorage.removeItem("intilaqa-demo-requests");localStorage.removeItem("intilaqa-demo-plots");
+    setRequests([]);setPlots(initialPlots);setSelected(null);setStep(0);setAccepted(false);setIdFile("");setReceiptFile("");setLastId("");
+    setNotice("تمت إعادة بيانات التجربة إلى حالتها الأولى.");
+  }
+  return <main className="portal" dir="rtl">
+    <header className="portal-head">
+      <div className="brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA</div><div className="brand-sub">منصة التملك العقاري</div></div></div>
+      <div className="head-actions"><span className="demo-chip">نسخة تجريبية</span><button className={mode==="customer"?"mode active":"mode"} onClick={()=>setMode("customer")}>بوابة العميل</button><button className={mode==="admin"?"mode active":"mode"} onClick={()=>setMode("admin")}>إدارة الشركة</button></div>
+    </header>
+    <div className="portal-wrap">
+      {mode==="customer"?<>
+        <section className="hero">
+          <div><span className="eyebrow">مجموعة إنطلاقة للاستثمار العقاري</span><h1>امتلك أرضك<br/><em>بخطوات واضحة</em></h1><p>استعرض المشاريع، اختر القطعة المناسبة، وقدّم طلب الحجز إلكترونياً.</p></div>
+          <div className="hero-stamp"><strong>INTILAQA</strong><span>REAL ESTATE</span><small>YOUR PROPERTY JOURNEY</small></div>
+        </section>
+        <div className="steps">{["بيانات العميل","اختيار المشروع","اختيار القطعة","إجراءات الحجز","تأكيد الطلب"].map((s,i)=><div key={s} className={step===i?"step active":step>i?"step done":"step"}><b>{i+1}</b><span>{s}</span></div>)}</div>
+        {step===0&&<section className="form-card"><div className="section-kicker">ابدأ رحلتك</div><h2>إنشاء ملف عميل تجريبي</h2><p className="sub">أدخل بيانات اختبارية للانتقال إلى المشاريع.</p><div className="form-grid"><label>الاسم الكامل<input value={name} onChange={e=>setName(e.target.value)} placeholder="مثال: محمد أحمد"/></label><label>رقم الهاتف<input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" placeholder="رقم تجريبي"/></label><label>المدينة<select value={city} onChange={e=>setCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></div><button className="primary" disabled={!name.trim()||!phone.trim()} onClick={()=>setStep(1)}>متابعة إلى المشاريع <span>←</span></button></section>}
+        {step===1&&<section className="form-card"><div className="section-kicker">المشاريع المتاحة للتصفح</div><h2>اختر المشروع العقاري</h2><div className="project-card"><div className="project-visual"><span>مشاريع إنطلاقة</span><b>الحديدة</b></div><div className="project-info"><span className="status">مشروع تجريبي</span><h3>مشروع الارتقاء العقاري - الحديدة</h3><p>مخطط أراضٍ سكنية وتجارية. اختر المشروع لمشاهدة القطع التجريبية وأسعارها.</p><button className="primary" onClick={()=>setStep(2)}>استعراض القطع <span>←</span></button></div></div><button className="back" onClick={()=>setStep(0)}>رجوع</button></section>}
+        {step===2&&<section className="form-card"><div className="section-kicker">مشروع الارتقاء العقاري - الحديدة</div><h2>اختر قطعة الأرض</h2><p className="sub">الأسعار والمساحات أدناه بيانات تجريبية مأخوذة كنموذج أولي؛ راجع الشركة قبل أي التزام.</p><div className="plot-legend"><span><i className="available-dot"/> متاحة</span><span><i className="reserved-dot"/> محجوزة تجريبياً</span></div><div className="plot-grid">{plots.map(p=><button key={p.id} disabled={p.status!=="متاحة"} className={"plot "+(p.status==="متاحة"?"":"reserved")+(selected?.id===p.id?" chosen":"")} onClick={()=>setSelected(p)}><small>بلك {p.block}</small><strong>قطعة {p.id}</strong><b>{p.area} م²</b><span>{p.status==="متاحة"?"متاحة":"محجوزة تجريبياً"}</span></button>)}</div>{selected&&<div className="selected-summary"><b>القطعة المختارة: {selected.id} – بلك {selected.block}</b><div className="price-row"><span>السعر الإجمالي</span><strong>{money(selected.price)}</strong></div><div className="price-row"><span>الدفعة الأولى</span><strong>{money(selected.first)}</strong></div><div className="price-row"><span>القسط الشهري التجريبي</span><strong>{money(selected.monthly)}</strong></div><button className="primary" onClick={()=>setStep(3)}>متابعة إجراءات الحجز</button></div>}<button className="back" onClick={()=>setStep(1)}>رجوع للمشاريع</button></section>}
+        {step===3&&selected&&<section className="form-card"><div className="section-kicker">القطعة {selected.id} · بلك {selected.block}</div><h2>إجراءات الحجز والتملك</h2><div className="contract"><h3>ملخص طلب التملك التجريبي</h3><p>المشروع: {project}</p><p>القطعة: {selected.id} – بلك {selected.block} – المساحة {selected.area} م²</p><p>قيمة القطعة: {money(selected.price)}</p><p>الدفعة الأولى: {money(selected.first)}</p><p>القسط الشهري: {money(selected.monthly)}</p><hr/><p>هذا الملخص ليس عقد تمليك قانونياً. يجب إرفاق العقد الرسمي المعتمد ومراجعته من الشركة قبل تفعيل الموافقة الملزمة.</p><label className="agree"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> أقر بأنني اطلعت على ملخص الطلب التجريبي وأوافق على متابعة إجراءات الحجز غير الملزمة.</label></div><div className="form-grid"><label>صورة البطاقة الشخصية أو الجواز (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setIdFile(e.target.files?.[0]?.name||"")}/>{idFile&&<small className="file-name">تم اختيار: {idFile}</small>}</label><label>صورة سند إيداع الدفعة الأولى (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setReceiptFile(e.target.files?.[0]?.name||"")}/>{receiptFile&&<small className="file-name">تم اختيار: {receiptFile}</small>}</label></div><div className="bank-box"><b>بيانات الإيداع البنكي</b><p>سيتم عرض اسم البنك ورقم الحساب الرسمي هنا بعد إدخال بيانات حساب الشركة.</p><strong>بيانات الحساب غير مضافة — لا تحوّل أي مبلغ أثناء التجربة.</strong></div><button className="primary" disabled={!accepted||!idFile||!receiptFile} onClick={submit}>إرسال طلب الحجز التجريبي</button><button className="back" onClick={()=>setStep(2)}>رجوع لاختيار القطعة</button></section>}
+        {step===4&&<section className="form-card success-card"><div className="success-mark">✓</div><div className="section-kicker">تم إرسال الطلب</div><h2>استلمنا طلبك التجريبي</h2><p>رقم الطلب: <b>{lastId}</b></p><p>حالة الطلب: <b>بانتظار مراجعة الشركة</b></p><p>القطعة {selected?.id} محجوزة تجريبياً في هذا المتصفح لمنع اختيارها مرة أخرى خلال الاختبار.</p><div className="notice">هذا الاختبار لا يرسل المستندات إلى الشركة ولا ينفذ إيداعاً أو حجزاً قانونياً. أسماء الملفات فقط محفوظة محلياً على جهاز التجربة.</div><button className="primary" onClick={()=>{setStep(0);setSelected(null);setAccepted(false);setIdFile("");setReceiptFile("");setName("");setPhone("");}}>بدء تجربة جديدة</button></section>}
+        <div className="test-notice">بيئة اختبار فقط · لا تستخدم بيانات هوية أو حسابات بنكية أو أموالاً حقيقية.</div>
+      </>:<section className="form-card"><div className="section-kicker">لوحة متابعة تجريبية</div><h2>طلبات الحجز الواردة</h2><p className="sub">هذه الطلبات محفوظة محلياً على نفس الجهاز والمتصفح المستخدم في التجربة.</p><div className="admin-stats"><div><b>{requests.length}</b><span>إجمالي الطلبات</span></div><div><b>{requests.filter(r=>r.status==="بانتظار مراجعة الشركة").length}</b><span>بانتظار المراجعة</span></div><div><b>{plots.filter(p=>p.status==="محجوزة تجريبياً").length}</b><span>قطع محجوزة تجريبياً</span></div></div>{requests.length===0?<div className="empty">لا توجد طلبات حتى الآن. انتقل إلى بوابة العميل وأنشئ طلباً تجريبياً.</div>:<div className="request-list">{requests.map(r=><article className="request" key={r.id}><div><b>{r.customer}</b><span>{r.id} · {r.phone}</span></div><p>{r.project}</p><p>قطعة {r.plot.id} · بلك {r.plot.block} · {r.plot.area} م²</p><p>الدفعة الأولى: {money(r.plot.first)}</p><div className="request-files">ملف الهوية: {r.idFile}<br/>سند الإيداع: {r.receiptFile}</div><span className="status">{r.status}</span></article>)}</div>}<button className="danger" onClick={resetDemo}>مسح بيانات التجربة وإعادة القطع</button><div className="notice">لا توجد هنا صلاحيات دخول أو قاعدة بيانات مشتركة. هذه لوحة عرض محلية للاختبار فقط.</div></section>}
+    </div>
+    <footer className="portal-footer">INTILAQA CRM · مجموعة إنطلاقة للاستثمار العقاري · نموذج تجريبي 0.2</footer>
   </main>;
 }
