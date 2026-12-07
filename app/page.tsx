@@ -66,8 +66,13 @@ export default function Home(){
     }
     void loadPublicProjects();
     if(supabase){
-      const {data}=supabase.storage.from("project-files").getPublicUrl("alirtqaa/masterplan.pdf");
-      if(alive)setPlanUrl(data.publicUrl);
+      void supabase.storage.from("project-files").list("alirtqaa").then(({data,error})=>{
+        if(!alive||error)return;
+        if((data||[]).some(file=>file.name==="masterplan.pdf")){
+          const {data:publicFile}=supabase.storage.from("project-files").getPublicUrl("alirtqaa/masterplan.pdf");
+          setPlanUrl(publicFile.publicUrl);
+        }
+      });
     }
     try{
 
