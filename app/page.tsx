@@ -191,9 +191,9 @@ export default function Home(){
   async function registerCustomer(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
-    const phone=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
-    const normalizedPhone=/^7\d{8}$/.test(phone)?"+967"+phone:phone;
-    if(!registerName.trim()||!/^\+\d{8,15}$/.test(normalizedPhone)||authPassword.length<8){setAuthError("أدخل الاسم ورقم هاتف صحيحاً وكلمة مرور من 8 أحرف على الأقل.");return;}
+    const localPhone=authEmail.replace(/\D/g,"");
+    const normalizedPhone=/^7\d{8}$/.test(localPhone)?"+967"+localPhone:"";
+    if(!registerName.trim()||!normalizedPhone||authPassword.length<8){setAuthError("أدخل الاسم ورقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة، وكلمة مرور من 8 أحرف على الأقل.");return;}
     setAuthBusy(true);
     try{
       const {data,error}=await supabase.auth.signUp({phone:normalizedPhone,password:authPassword,options:{data:{full_name:registerName.trim(),phone:normalizedPhone,city:registerCity}}});
@@ -203,8 +203,7 @@ export default function Home(){
         setAuthError("تم إنشاء الحساب برقم الهاتف بنجاح. يمكنك تسجيل الدخول.");
         setAuthAction("login");
       }else{
-        setOtpPending(true);
-        setAuthError("أرسلنا رمز تحقق برسالة SMS إلى رقمك. أدخل الرمز لإكمال إنشاء الحساب.");
+        throw new Error("لم يُنشأ الحساب دون مصادقة. يجب على مسؤول Supabase تعطيل خيار تأكيد رقم الهاتف (Confirm phone) حتى يتم إنشاء الحساب مباشرة دون SMS.");
       }
     }catch(e){setAuthError(e instanceof Error?e.message:"تعذر إنشاء الحساب.");}
     finally{setAuthBusy(false);}
@@ -225,9 +224,9 @@ export default function Home(){
     if(!authEmail.trim()||!authPassword){setAuthError(authMode==="customer"?"أدخل رقم الهاتف وكلمة المرور.":"أدخل البريد الإلكتروني وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
-      const rawPhone=authEmail.replace(/[\s()-]/g,"").replace(/^0(7\d{8})$/,"+967$1");
-      const phone=/^7\d{8}$/.test(rawPhone)?"+967"+rawPhone:rawPhone;
-      if(authMode==="customer"&&!/^\+\d{8,15}$/.test(phone))throw new Error("أدخل رقم هاتف صحيحاً مثل 7xxxxxxxx أو +9677xxxxxxxx.");
+      const localPhone=authEmail.replace(/\D/g,"");
+      const phone=/^7\d{8}$/.test(localPhone)?"+967"+localPhone:"";
+      if(authMode==="customer"&&!phone)throw new Error("أدخل رقم الهاتف اليمني المكوّن من 9 أرقام ويبدأ بالرقم 7، دون مفتاح الدولة.");
       const email=authEmail.trim().toLowerCase();
       const {data,error}=await supabase.auth.signInWithPassword(authMode==="customer"?{phone,password:authPassword}:{email,password:authPassword});
       if(error) throw error;
@@ -355,11 +354,11 @@ export default function Home(){
             <button type="button" className={authMode==="admin"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("admin");setAuthError("");setAuthAction("login");}}><strong>إدارة الشركة</strong><small>دخول الموظفين والمالك</small></button>
           </div>
           {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
-          <label>{authMode==="customer"?"رقم الهاتف":"البريد الإلكتروني"}<input type={authMode==="customer"?"tel":"email"} autoComplete="username" inputMode={authMode==="customer"?"tel":"email"} value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==="customer"?"+9677xxxxxxxx أو 7xxxxxxxx":"name@example.com"}/></label>
+          <label>{authMode==="customer"?"رقم الهاتف":"البريد الإلكتروني"}<input type={authMode==="customer"?"tel":"email"} autoComplete="username" inputMode={authMode==="customer"?"tel":"email"} value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==="customer"?"7xxxxxxxx (9 أرقام دون مفتاح الدولة)":"name@example.com"}/></label>
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
-          {otpPending&&<label>رمز التحقق برسالة SMS<input inputMode="numeric" maxLength={6} value={otpCode} onChange={e=>setOtpCode(e.target.value)} placeholder="000000"/></label>}
+          
           {authError&&<div className="auth-error" role="alert">{authError}</div>}
-          {otpPending?<button className="primary auth-submit" disabled={authBusy||otpCode.trim().length!==6} onClick={verifyCustomerPhoneOtp}>{authBusy?"جارٍ التحقق...":"تأكيد رقم الهاتف"}</button>:<button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authMode==="customer"&&authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authMode==="customer"&&authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>}
+          <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authMode==="customer"&&authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authMode==="customer"&&authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
           {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
           <p className="auth-help">لا يمكن إنشاء حساب إداري من هذه الواجهة. حسابات الموظفين ينشئها مالك النظام.</p>
         </section>}
