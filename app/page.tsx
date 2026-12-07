@@ -19,7 +19,13 @@ export default function Home(){
   const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
   const [authPhone,setAuthPhone]=useState("");
   const [authPassword,setAuthPassword]=useState("");
-  const [authBusy,setAuthBusy]=useState(false);\n  const [employeeName,setEmployeeName]=useState("");\n  const [employeePhone,setEmployeePhone]=useState("");\n  const [employeePassword,setEmployeePassword]=useState("");\n  const [employeeRole,setEmployeeRole]=useState("sales");\n  const [employeeBusy,setEmployeeBusy]=useState(false);\n  const [employeeMessage,setEmployeeMessage]=useState("");
+  const [authBusy,setAuthBusy]=useState(false);
+  const [employeeName,setEmployeeName]=useState("");
+  const [employeePhone,setEmployeePhone]=useState("");
+  const [employeePassword,setEmployeePassword]=useState("");
+  const [employeeRole,setEmployeeRole]=useState("sales");
+  const [employeeBusy,setEmployeeBusy]=useState(false);
+  const [employeeMessage,setEmployeeMessage]=useState("");
   const [authError,setAuthError]=useState("");
   const [signedIn,setSignedIn]=useState(false);
   const [signedName,setSignedName]=useState("");
@@ -52,7 +58,8 @@ export default function Home(){
     if(!authPhone.trim()||!authPassword){setAuthError("أدخل رقم الهاتف وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
-      const rawPhone=authPhone.replace(/[\\s()-]/g,"");\n      const phone=rawPhone.startsWith("+")?rawPhone:(rawPhone.startsWith("967")?"+"+rawPhone:"+967"+rawPhone.replace(/^0/,""));\n      const {data,error}=await supabase.auth.signInWithPassword({phone,password:authPassword});
+      const rawPhone=authPhone.replace(/[\\s()-]/g,"");
+      const phone=rawPhone.startsWith("+")?rawPhone:(rawPhone.startsWith("967")?"+"+rawPhone:"+967"+rawPhone.replace(/^0/,""));\n      const {data,error}=await supabase.auth.signInWithPassword({phone,password:authPassword});
       if(error) throw error;
       const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
       if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
