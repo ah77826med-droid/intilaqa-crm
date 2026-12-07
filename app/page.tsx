@@ -45,6 +45,10 @@ export default function Home(){
   const [lastId,setLastId]=useState("");
   const [notice,setNotice]=useState("هذه بيئة تجريبية؛ لا تستخدم بيانات أو مستندات حقيقية.");
   const [publicProjects,setPublicProjects]=useState<PublicProject[]>([]);
+  const [selectedProjectId,setSelectedProjectId]=useState("");
+  const [cloudPlots,setCloudPlots]=useState<any[]>([]);
+  const [cloudLoading,setCloudLoading]=useState(false);
+  const [myReservations,setMyReservations]=useState<any[]>([]);
   const [publicProjectsLoading,setPublicProjectsLoading]=useState(true);
   const [adminSection,setAdminSection]=useState("overview");
   useEffect(()=>{
@@ -64,6 +68,27 @@ export default function Home(){
     return ()=>{alive=false;};
   },[]);
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
+  async function ensureCustomerAccount(userId:string,email:string,fullName:string,phoneValue:string,cityValue:string){
+    if(!supabase)return;
+    const {error}=await supabase.from("customer_accounts").upsert({user_id:userId,full_name:fullName,email,phone:phoneValue,city:cityValue},{onConflict:"user_id"});
+    if(error)throw error;
+  }
+  async function loadProjectPlots(projectId:string){
+    if(!supabase)return;
+    setCloudLoading(true);setPlots([]);setCloudPlots([]);setSelected(null);
+    try{
+      const {data,error}=await supabase.from("plots").select("id,plot_code,block_no,area_m2,street_width_m,price_yer,first_payment_yer,monthly_installment_yer,status").eq("project_id",projectId).order("block_no").order("plot_code");
+      if(error)throw error;
+      setCloudPlots(data||[]);
+      setPlots((data||[]).map((p:any)=>({id:p.plot_code,block:p.block_no||"—",area:Number(p.area_m2),street:Number(p.street_width_m||0),price:Number(p.price_yer),first:Number(p.first_payment_yer),monthly:Number(p.monthly_installment_yer),status:p.status==="available"?"متاحة":p.status==="sold"?"مباعة":"محجوزة"})));
+    }catch(e){setNotice(e instanceof Error?e.message:"تعذر تحميل قطع المشروع.");}
+    finally{setCloudLoading(false);}
+  }
+  async function refreshCustomerReservations(){
+    if(!supabase)return;
+    const {data,error}=await supabase.from("reservations").select("id,status,created_at,plot_id").order("created_at",{ascending:false});
+    if(!error)setMyReservations(data||[]);
+  }
   async function registerCustomer(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
@@ -74,8 +99,7 @@ export default function Home(){
       const {data,error}=await supabase.auth.signUp({email,password:authPassword,options:{data:{full_name:registerName.trim(),phone:registerPhone.trim(),city:registerCity}}});
       if(error) throw error;
       if(data.session && data.user){
-        const {error:accountError}=await supabase.from("customer_accounts").upsert({user_id:data.user.id,full_name:registerName.trim(),email,phone:registerPhone.trim(),city:registerCity},{onConflict:"user_id"});
-        if(accountError) throw accountError;
+        await ensureCustomerAccount(data.user.id,email,registerName.trim(),registerPhone.trim(),registerCity);
         setAuthError("تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.");
       }else setAuthError("تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع لتسجيل الدخول.");
       setAuthAction("login");
@@ -94,6 +118,10 @@ export default function Home(){
       const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
       if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
       if(!profile?.active) throw new Error("هذا الحساب موقوف. يرجى التواصل مع إدارة الشركة.");
+      if(profile.role==="customer"){
+        await ensureCustomerAccount(data.user.id,email,profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
+        await refreshCustomerReservations();
+      }
       const staff=profile.role!=="customer";
       if(authMode==="admin"&&!staff) throw new Error("هذا الحساب ليس لديه صلاحية دخول إدارة الشركة.");
       if(authMode==="customer"&&staff) throw new Error("هذا حساب موظف. اختر بوابة إدارة الشركة.");
@@ -111,16 +139,19 @@ export default function Home(){
     if(supabase) await supabase.auth.signOut();
     setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);
   }
-  function submit(){
-    if(!selected||!name.trim()||!phone.trim()||!accepted||!idFile||!receiptFile){setNotice("أكمل البيانات والموافقة وارفق اسمي الملفين التجريبيين قبل الإرسال.");return;}
-    const id="INT-"+String(Date.now()).slice(-7);
-    const request:Request={id,customer:name,phone,city,project,plot:selected,accepted,idFile,receiptFile,status:"بانتظار مراجعة الشركة",created:new Date().toLocaleString("ar-YE")};
-    const next=[request,...requests];
-    const nextPlots=plots.map(p=>p.id===selected.id?{...p,status:"محجوزة تجريبياً" as const}:p);
-    setRequests(next);setPlots(nextPlots);setLastId(id);
-    localStorage.setItem("intilaqa-demo-requests",JSON.stringify(next));
-    localStorage.setItem("intilaqa-demo-plots",JSON.stringify(nextPlots));
-    setStep(4);setNotice("تم إنشاء طلب الحجز التجريبي بنجاح.");
+  async function submit(){
+    if(!supabase||!selected||!accepted){setNotice("تأكد من اختيار القطعة والموافقة على الشروط.");return;}
+    setCloudLoading(true);setNotice("جارٍ إرسال طلب الحجز إلى النظام...");
+    try{
+      const plotRow=cloudPlots.find(p=>p.plot_code===selected.id);
+      if(!plotRow) throw new Error("تعذر تحديد القطعة في قاعدة البيانات.");
+      const {data,error}=await supabase.rpc("create_customer_reservation",{p_plot_id:plotRow.id});
+      if(error) throw error;
+      setLastId(String(data));setStep(4);setNotice("تم إرسال طلب الحجز إلى الشركة بنجاح.");
+      if(selectedProjectId) await loadProjectPlots(selectedProjectId);
+      await refreshCustomerReservations();
+    }catch(e){setNotice(e instanceof Error?e.message:"تعذر تنفيذ الحجز. حدّث الصفحة وحاول مجدداً.");}
+    finally{setCloudLoading(false);}
   }
   function resetDemo(){
     localStorage.removeItem("intilaqa-demo-requests");localStorage.removeItem("intilaqa-demo-plots");
@@ -202,11 +233,11 @@ export default function Home(){
         </section>
         <div className="steps">{["بيانات العميل","اختيار المشروع","اختيار القطعة","إجراءات الحجز","تأكيد الطلب"].map((s,i)=><div key={s} className={step===i?"step active":step>i?"step done":"step"}><b>{i+1}</b><span>{s}</span></div>)}</div>
         {step===0&&<section className="form-card"><div className="section-kicker">ابدأ رحلتك</div><h2>إنشاء ملف عميل تجريبي</h2><p className="sub">أدخل بيانات اختبارية للانتقال إلى المشاريع.</p><div className="form-grid"><label>الاسم الكامل<input value={name} onChange={e=>setName(e.target.value)} placeholder="مثال: محمد أحمد"/></label><label>رقم الهاتف<input value={phone} onChange={e=>setPhone(e.target.value)} inputMode="tel" placeholder="رقم تجريبي"/></label><label>المدينة<select value={city} onChange={e=>setCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></div><button className="primary" disabled={!name.trim()||!phone.trim()} onClick={()=>setStep(1)}>متابعة إلى المشاريع <span>←</span></button></section>}
-        {step===1&&<section className="form-card"><div className="section-kicker">المشاريع المتاحة للتصفح</div><h2>اختر المشروع العقاري</h2><div className="project-card"><div className="project-visual"><span>مشاريع إنطلاقة</span><b>الحديدة</b></div><div className="project-info"><span className="status">مشروع تجريبي</span><h3>مشروع الارتقاء العقاري - الحديدة</h3><p>مخطط أراضٍ سكنية وتجارية. اختر المشروع لمشاهدة القطع التجريبية وأسعارها.</p><button className="primary" onClick={()=>setStep(2)}>استعراض القطع <span>←</span></button></div></div><button className="back" onClick={()=>setStep(0)}>رجوع</button></section>}
-        {step===2&&<section className="form-card"><div className="section-kicker">مشروع الارتقاء العقاري - الحديدة</div><h2>اختر قطعة الأرض</h2><p className="sub">اختر نوع المساحة والشارع من الأسعار المعلنة. أرقام القطع وحالات التوفر ستظهر بعد اعتماد كشف الحصر وربطه بالمخطط الأصلي.</p><div className="plot-legend"><span><i className="available-dot"/> متاحة</span><span><i className="reserved-dot"/> محجوزة تجريبياً</span></div>{plots.length===0?<div className="empty"><strong>المخطط التفاعلي قيد التجهيز</strong><p>تم إدخال أنواع المساحات والأسعار المعلنة للمشروع. ستظهر أرقام البلوكات والقطع وحالاتها هنا بعد مطابقتها مع المخطط المعتمد واعتماد كشف الحصر، حتى لا يتم عرض قطعة أو إتاحة حجزها بمعلومة غير مؤكدة.</p><p>للاستفسار عن قطعة محددة، يرجى التواصل مع إدارة مجموعة إنطلاقة.</p></div>:<div className="plot-grid">{plots.map(p=><button key={p.id} disabled={p.status!=="متاحة"} className={"plot "+(p.status==="متاحة"?"":"reserved")+(selected?.id===p.id?" chosen":"")} onClick={()=>setSelected(p)}><small>بلك {p.block}</small><strong>قطعة {p.id}</strong><b>{p.area} م²</b><span>{p.status==="متاحة"?"متاحة":"محجوزة تجريبياً"}</span></button>)}</div>}{selected&&<div className="selected-summary"><b>القطعة المختارة: {selected.id} – بلك {selected.block}</b><div className="price-row"><span>السعر الإجمالي</span><strong>{money(selected.price)}</strong></div><div className="price-row"><span>الدفعة الأولى</span><strong>{money(selected.first)}</strong></div><div className="price-row"><span>القسط الشهري التجريبي</span><strong>{money(selected.monthly)}</strong></div><button className="primary" onClick={()=>setStep(3)}>متابعة إجراءات الحجز</button></div>}<button className="back" onClick={()=>setStep(1)}>رجوع للمشاريع</button></section>}
-        {step===3&&selected&&<section className="form-card"><div className="section-kicker">القطعة {selected.id} · بلك {selected.block}</div><h2>إجراءات الحجز والتملك</h2><div className="contract"><h3>ملخص طلب التملك التجريبي</h3><p>المشروع: {project}</p><p>القطعة: {selected.id} – بلك {selected.block} – المساحة {selected.area} م²</p><p>قيمة القطعة: {money(selected.price)}</p><p>الدفعة الأولى: {money(selected.first)}</p><p>القسط الشهري: {money(selected.monthly)}</p><hr/><p>هذا الملخص ليس عقد تمليك قانونياً. يجب إرفاق العقد الرسمي المعتمد ومراجعته من الشركة قبل تفعيل الموافقة الملزمة.</p><label className="agree"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> أقر بأنني اطلعت على ملخص الطلب التجريبي وأوافق على متابعة إجراءات الحجز غير الملزمة.</label></div><div className="form-grid"><label>صورة البطاقة الشخصية أو الجواز (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setIdFile(e.target.files?.[0]?.name||"")}/>{idFile&&<small className="file-name">تم اختيار: {idFile}</small>}</label><label>صورة سند إيداع الدفعة الأولى (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setReceiptFile(e.target.files?.[0]?.name||"")}/>{receiptFile&&<small className="file-name">تم اختيار: {receiptFile}</small>}</label></div><div className="bank-box"><b>بيانات الإيداع البنكي</b><p>سيتم عرض اسم البنك ورقم الحساب الرسمي هنا بعد إدخال بيانات حساب الشركة.</p><strong>بيانات الحساب غير مضافة — لا تحوّل أي مبلغ أثناء التجربة.</strong></div><button className="primary" disabled={!accepted||!idFile||!receiptFile} onClick={submit}>إرسال طلب الحجز التجريبي</button><button className="back" onClick={()=>setStep(2)}>رجوع لاختيار القطعة</button></section>}
+        {step===1&&<section className="form-card"><div className="section-kicker">المشاريع المتاحة</div><h2>اختر المشروع العقاري</h2>{publicProjectsLoading?<div className="empty">جارٍ تحميل المشاريع...</div>:publicProjects.length===0?<div className="empty">لا توجد مشاريع منشورة حالياً. ستظهر المشاريع بعد إضافتها واعتمادها من إدارة الشركة.</div>:<div className="project-list">{publicProjects.map(p=><article className="project-card" key={p.id}><div className="project-info"><span className="status">{p.city}</span><h3>{p.name}</h3><p>{p.description||"تفاصيل المشروع متاحة من إدارة الشركة."}</p><button className="primary" onClick={async()=>{setProject(p.name);setSelectedProjectId(p.id);await loadProjectPlots(p.id);setStep(2);}}>عرض القطع المتاحة ←</button></div></article>)}</div>}<button className="back" onClick={()=>setStep(0)}>رجوع</button></section>}
+        {step===2&&<section className="form-card"><div className="section-kicker">مشروع الارتقاء العقاري - الحديدة</div><h2>اختر قطعة الأرض</h2><p className="sub">هذه قائمة القطع المسجلة فعلياً في قاعدة بيانات المشروع، وتتحدث حالاتها من النظام مباشرة.</p><div className="plot-legend"><span><i className="available-dot"/> متاحة</span><span><i className="reserved-dot"/> محجوزة تجريبياً</span></div>{plots.length===0?<div className="empty"><strong>لا توجد قطع مسجلة لهذا المشروع حتى الآن</strong><p>ستظهر القطع بعد إدخال كشف الحصر المعتمد وربطه بالمشروع.</p><p>للاستفسار عن قطعة محددة، يرجى التواصل مع إدارة مجموعة إنطلاقة.</p></div>:<div className="plot-grid">{plots.map(p=><button key={p.id} disabled={p.status!=="متاحة"} className={"plot "+(p.status==="متاحة"?"":"reserved")+(selected?.id===p.id?" chosen":"")} onClick={()=>setSelected(p)}><small>بلك {p.block}</small><strong>قطعة {p.id}</strong><b>{p.area} م²</b><span>{p.status==="متاحة"?"متاحة":"محجوزة تجريبياً"}</span></button>)}</div>}{selected&&<div className="selected-summary"><b>القطعة المختارة: {selected.id} – بلك {selected.block}</b><div className="price-row"><span>السعر الإجمالي</span><strong>{money(selected.price)}</strong></div><div className="price-row"><span>الدفعة الأولى</span><strong>{money(selected.first)}</strong></div><div className="price-row"><span>القسط الشهري التجريبي</span><strong>{money(selected.monthly)}</strong></div><button className="primary" onClick={()=>setStep(3)}>متابعة إجراءات الحجز</button></div>}<button className="back" onClick={()=>setStep(1)}>رجوع للمشاريع</button></section>}
+        {step===3&&selected&&<section className="form-card"><div className="section-kicker">القطعة {selected.id} · بلك {selected.block}</div><h2>إجراءات الحجز والتملك</h2><div className="contract"><h3>ملخص طلب التملك التجريبي</h3><p>المشروع: {project}</p><p>القطعة: {selected.id} – بلك {selected.block} – المساحة {selected.area} م²</p><p>قيمة القطعة: {money(selected.price)}</p><p>الدفعة الأولى: {money(selected.first)}</p><p>القسط الشهري: {money(selected.monthly)}</p><hr/><p>هذا الملخص ليس عقد تمليك قانونياً. يجب إرفاق العقد الرسمي المعتمد ومراجعته من الشركة قبل تفعيل الموافقة الملزمة.</p><label className="agree"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> أقر بأنني اطلعت على ملخص الطلب التجريبي وأوافق على متابعة إجراءات الحجز غير الملزمة.</label></div><div className="form-grid"><label>صورة البطاقة الشخصية أو الجواز (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setIdFile(e.target.files?.[0]?.name||"")}/>{idFile&&<small className="file-name">تم اختيار: {idFile}</small>}</label><label>صورة سند إيداع الدفعة الأولى (ملف تجريبي)<input type="file" accept="image/*,.pdf" onChange={e=>setReceiptFile(e.target.files?.[0]?.name||"")}/>{receiptFile&&<small className="file-name">تم اختيار: {receiptFile}</small>}</label></div><div className="bank-box"><b>بيانات الإيداع البنكي</b><p>سيتم عرض اسم البنك ورقم الحساب الرسمي هنا بعد إدخال بيانات حساب الشركة.</p><strong>بيانات الحساب غير مضافة — لا تحوّل أي مبلغ أثناء التجربة.</strong></div><button className="primary" disabled={!accepted||cloudLoading} onClick={submit}>إرسال طلب الحجز</button><button className="back" onClick={()=>setStep(2)}>رجوع لاختيار القطعة</button></section>}
         {step===4&&<section className="form-card success-card"><div className="success-mark">✓</div><div className="section-kicker">تم إرسال الطلب</div><h2>استلمنا طلبك التجريبي</h2><p>رقم الطلب: <b>{lastId}</b></p><p>حالة الطلب: <b>بانتظار مراجعة الشركة</b></p><p>القطعة {selected?.id} محجوزة تجريبياً في هذا المتصفح لمنع اختيارها مرة أخرى خلال الاختبار.</p><div className="notice">هذا الاختبار لا يرسل المستندات إلى الشركة ولا ينفذ إيداعاً أو حجزاً قانونياً. أسماء الملفات فقط محفوظة محلياً على جهاز التجربة.</div><button className="primary" onClick={()=>{setStep(0);setSelected(null);setAccepted(false);setIdFile("");setReceiptFile("");setName("");setPhone("");}}>بدء تجربة جديدة</button></section>}
-        <div className="test-notice">بيئة اختبار فقط · لا تستخدم بيانات هوية أو حسابات بنكية أو أموالاً حقيقية.</div>
+        <div className="test-notice">الحجز طلب إلكتروني قيد المراجعة، ولا يُعد عقد تمليك أو إيصال سداد.</div>
       </>:signedRole==="owner"?<>
         <section className="form-card">
           <div className="section-kicker">مركز التحكم</div><h2>لوحة المالك الرئيسية</h2>
