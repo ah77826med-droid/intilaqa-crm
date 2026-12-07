@@ -206,7 +206,7 @@ export default function Home(){
       const plotRow=cloudPlots.find(p=>p.plot_code===selected.id);
       if(!plotRow) throw new Error("تعذر تحديد القطعة في قاعدة البيانات.");
       const contractSnapshot={version:"alirtqaa-land-contract-2026-12-v1",project,location:"محافظة الحديدة، شرق شارع جيزان، جهة جميش - منطقة المريخ",buyer:{name,phone,city},plot:{block:selected.block,number:selected.id,area_m2:selected.area,street_width_m:selected.street,price_yer:selected.price,first_payment_yer:selected.first,monthly_installment_yer:selected.monthly},accepted_at:new Date().toISOString()};
-      const {data,error}=await supabase.rpc("create_customer_reservation_with_agreement",{p_plot_id:plotRow.id,p_contract_version:contractSnapshot.version,p_contract_snapshot:contractSnapshot});
+      const {data,error}=await supabase.rpc("create_customer_reservation_with_agreement",{p_plot_id:plotRow.id,p_contract_version:contractSnapshot.version,p_contract_snapshot:contractSnapshot,p_accepted:accepted});
       if(error) throw error;
       setLastId(String(data));
       let documentWarning="";
