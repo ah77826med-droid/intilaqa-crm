@@ -118,6 +118,12 @@ export default function Home(){
     }catch{}
     return ()=>{alive=false;};
   },[]);
+  useEffect(()=>{
+    if(!signedIn||signedRole!=="customer")return;
+    void refreshCustomerNotifications();
+    const timer=window.setInterval(()=>{void refreshCustomerNotifications();},30000);
+    return ()=>window.clearInterval(timer);
+  },[signedIn,signedRole]);
   const available=useMemo(()=>plots.filter(p=>p.status==="متاحة"),[plots]);
   async function ensureCustomerAccount(userId:string,email:string,fullName:string,phoneValue:string,cityValue:string){
     if(!supabase)return;
