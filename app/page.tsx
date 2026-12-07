@@ -165,6 +165,7 @@ export default function Home(){
     setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);
   }
   async function submit(){
+    if(!signedIn||signedRole!=="customer"){setAuthError("سجّل الدخول إلى حساب العميل من أسفل الصفحة أولاً، ثم أرسل طلب الحجز.");setNotice("يلزم تسجيل الدخول لإرسال طلب الحجز.");return;}
     if(!supabase||!selected||!accepted){setNotice("تأكد من اختيار القطعة والموافقة على الشروط.");return;}
     setCloudLoading(true);setNotice("جارٍ إرسال طلب الحجز إلى النظام...");
     try{
@@ -183,72 +184,10 @@ export default function Home(){
     setRequests([]);setPlots(initialPlots);setSelected(null);setStep(0);setAccepted(false);setIdFile("");setReceiptFile("");setLastId("");
     setNotice("تمت إعادة بيانات التجربة إلى حالتها الأولى.");
   }
-  if(!signedIn) return <main className="portal auth-portal" dir="rtl">
-    <section className="auth-shell">
-      <div className="auth-brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA</div><div className="brand-sub">مجموعة إنطلاقة للاستثمار العقاري</div></div></div>
-      <div className="auth-intro"><span className="eyebrow">منصة إنطلاقة العقارية</span><h1>مرحباً بك في<br/><em>نظام إنطلاقة</em></h1><p>اختر بوابتك للدخول إلى حسابك ومتابعة خدماتك العقارية.</p></div>
-      <div className="auth-choices">
-        <button type="button" className={authMode==="customer"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("customer");setAuthError("");}}>
-          <span className="auth-icon">♙</span><strong>بوابة العميل</strong><small>متابعة الأراضي والعقود والأقساط والمدفوعات</small><b>دخول العملاء ←</b>
-        </button>
-        <button type="button" className={authMode==="admin"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("admin");setAuthError("");}}>
-          <span className="auth-icon">▦</span><strong>إدارة الشركة</strong><small>إدارة المشاريع والقطع والحجوزات والموظفين والحسابات</small><b>دخول الإدارة والموظفين ←</b>
-        </button>
-      </div>
-      <section className="form-card public-preview">
-        <div className="section-kicker">مشروع مميز</div>
-        <h2>مشروع الارتقاء العقاري بالحديدة</h2>
-        <p className="sub">محافظة الحديدة · شمال شرق شارع جيزان · على شارع 160 متراً، الشارع التجاري والاقتصادي الجديد الرابط بين شارع جيزان وكيلو 16.</p>
-        <div className="project-list">
-          <article className="project-card"><div className="project-info"><span className="status">الموقع</span><h3>موقع استراتيجي على شارع 160 متراً</h3><p>واجهة على الشارع التجاري والاقتصادي الجديد الذي يربط شارع جيزان بكيلو 16.</p></div></article>
-        </div>
-        <h3>أسعار ومساحات الأراضي</h3>
-        <div className="project-list">
-          <article className="project-card"><div className="project-info"><h3>3 لبن · 132 م²</h3><p>شارع 10 م · السعر 1,320,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 13,000 ريال</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>4 لبن · 176 م²</h3><p>شارع 10 م · السعر 1,760,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 17,400 ريال</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>4 لبن · 176 م²</h3><p>شارع 12 م · السعر 2,000,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 20,000 ريال</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 12 م · السعر 2,500,000 ريال · الدفعة الأولى 25,000 ريال · القسط الشهري 25,000 ريال</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 14 م · السعر 2,700,000 ريال · الدفعة الأولى 27,000 ريال · القسط الشهري 27,000 ريال</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 16 م · السعر 2,900,000 ريال · الدفعة الأولى 29,000 ريال · القسط الشهري 29,000 ريال</p></div></article>
-        </div>
-        <p className="notice">الأسعار وخطط السداد المعروضة وفق التفاصيل المقدمة من الشركة، ويجب التأكد من توفر القطعة والسعر النهائي قبل الحجز.</p>
-      </section>
-      <section className="form-card public-steps">
-        <div className="section-kicker">رحلتك نحو التملك</div>
-        <h2>خطوات التملك في مشروع الارتقاء</h2>
-        <div className="steps-list">
-          <article><b>1</b><div><strong>اختيار قطعة الأرض</strong><p>اختر قطعة الأرض المناسبة لك من المخطط المعتمد للمشروع.</p></div></article>
-          <article><b>2</b><div><strong>زيارة المركز أو إتمام الإجراءات عن بُعد</strong><p>زر المركز الرئيسي في صنعاء أو فرع الحديدة، مع إحضار مبلغ الدفعة الأولى وصورة الجواز أو البطاقة الشخصية. وإذا تعذّر حضورك، يمكنك إرسال شخص من طرفك، أو إرسال صورة الوثيقة عبر واتساب وإيداع الدفعة الأولى في حساب الشركة.</p></div></article>
-          <article><b>3</b><div><strong>تحرير عقد التمليك وسند القبض</strong><p>يُحرر عقد تمليك يضمن حقوق الطرفين، مع سند قبض بالدفعة الأولى. وعند تعذّر الحضور، يمكن إرسال العقد وسند القبض بصيغة PDF بعد استكمال الإجراءات.</p></div></article>
-          <article><b>4</b><div><strong>استلام قطعة الأرض</strong><p>يمكنك النزول إلى أرض المشروع واستلام قطعتك في الوقت المناسب لك، ولك حرية تسويرها أو البناء عليها أو الاحتفاظ بها.</p></div></article>
-          <article><b>5</b><div><strong>استلام البصيرة مباشرة عند توفر الضمين التجاري</strong><p>إذا رغبت باستلام البصيرة مباشرة، يتم إحضار ضمين تجاري يضمن سداد بقية الأقساط، ثم تُحرر البصيرة وتُعمد وتُسلّم لك.</p></div></article>
-          <article><b>6</b><div><strong>في حال عدم توفر ضمين تجاري</strong><p>تستلم أرضك بعقد تمليك وسند قبض يضمنان حقوق الطرفين، ويمكنك البناء أو التسوير أو التصرف بالأرض.</p></div></article>
-        </div>
-        <h3>عناوين مراكز الشركة</h3>
-        <div className="project-list">
-          <article className="project-card"><div className="project-info"><h3>المركز الرئيسي – صنعاء</h3><p>جولة مذبح، شارع الثلاثين، بداية نفق جسر مذبح من جهة الدائري، تحت صالة قصر الذهب – مجموعة إنطلاقة.</p></div></article>
-          <article className="project-card"><div className="project-info"><h3>فرع الحديدة</h3><p>شارع الثلاثين، بجوار ردسي مول، بجانب المدينة الطبية – مجموعة إنطلاقة للاستثمار العقاري.</p></div></article>
-        </div>
-        <p className="notice">يمكن للجميع استعراض تفاصيل المشروع وخطوات التملك دون تسجيل دخول. يلزم تسجيل الدخول للخدمات الشخصية مثل متابعة الحجوزات والعقود والمدفوعات. يرجى التأكد من توفر القطعة والوثائق والشروط النهائية مباشرة مع الشركة قبل الدفع أو التوقيع.</p>
-      </section>
-      <div className="auth-form">
-        <div className="section-kicker">{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"تسجيل دخول العميل"):"تسجيل دخول الإدارة والموظفين"}</div>
-        <h2>{authMode==="customer"?(authAction==="register"?"أنشئ حسابك بالبريد الإلكتروني":"الدخول إلى حسابك"):"الدخول إلى لوحة الشركة"}</h2>
-        {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف (اختياري)<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
-        <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
-        <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
-        {authError&&<div className="auth-error" role="alert">{authError}</div>}
-        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
-        {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
-        <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
-      </div>
-      <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
-    </section>
-  </main>;
   return <main className="portal" dir="rtl">
     <header className="portal-head">
       <div className="brand"><div className="brand-mark">إ</div><div><div className="brand-name">INTILAQA</div><div className="brand-sub">منصة التملك العقاري</div></div></div>
-      <div className="head-actions"><span className="demo-chip">نسخة تجريبية</span><span className="signed-user">{signedName} · {signedRole}</span><button className="mode" onClick={signOut}>تسجيل الخروج</button></div>
+      <div className="head-actions"><span className="demo-chip">منصة إنطلاقة</span>{signedIn?<><span className="signed-user">{signedName} · {signedRole}</span><button className="mode" onClick={signOut}>تسجيل الخروج</button></>:<><button className="mode" onClick={()=>{setAuthMode("admin");setAuthError("");}}>إدارة الشركة</button><button className="mode" onClick={()=>{setAuthMode("customer");setAuthError("");}}>دخول العميل</button></>}</div>
     </header>
     <div className="portal-wrap">
       {mode==="customer"?<>
@@ -263,6 +202,22 @@ export default function Home(){
         {step===3&&selected&&<section className="form-card"><div className="section-kicker">القطعة {selected.id} · بلك {selected.block}</div><h2>تأكيد طلب حجز القطعة</h2><div className="contract"><h3>ملخص طلب الحجز</h3><p>المشروع: {project}</p><p>القطعة: {selected.id} – بلك {selected.block} – المساحة {selected.area} م²</p><p>قيمة القطعة: {money(selected.price)}</p><p>الدفعة الأولى: {money(selected.first)}</p><p>القسط الشهري: {money(selected.monthly)}</p><hr/><p>إرسال الطلب لا يُعد عقد تمليك أو إثبات سداد. ستراجع الشركة الطلب وتتواصل معك لاستكمال الإجراءات الرسمية.</p><label className="agree"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> أقر بصحة البيانات وأوافق على إرسال طلب حجز القطعة للمراجعة.</label></div><div className="form-grid"><label>صورة البطاقة الشخصية أو الجواز (اختياري حالياً)<input type="file" accept="image/*,.pdf" onChange={e=>setIdFile(e.target.files?.[0]?.name||"")}/>{idFile&&<small className="file-name">تم اختيار: {idFile}</small>}</label><label>صورة سند إيداع الدفعة الأولى (اختياري حالياً)<input type="file" accept="image/*,.pdf" onChange={e=>setReceiptFile(e.target.files?.[0]?.name||"")}/>{receiptFile&&<small className="file-name">تم اختيار: {receiptFile}</small>}</label></div><div className="bank-box"><b>بيانات الإيداع البنكي</b><p>لا توجد بيانات حساب بنكي موثقة داخل التطبيق حتى الآن.</p><strong>لا تحوّل أي مبلغ إلا بعد التواصل مع الشركة والتأكد من بيانات الحساب.</strong></div><button className="primary" disabled={!accepted||cloudLoading} onClick={submit}>إرسال طلب الحجز</button><button className="back" onClick={()=>setStep(2)}>رجوع لاختيار القطعة</button></section>}
         {step===4&&<section className="form-card success-card"><div className="success-mark">✓</div><div className="section-kicker">تم إرسال الطلب</div><h2>استلمنا طلب الحجز</h2><p>رقم الطلب: <b>{lastId}</b></p><p>حالة الطلب: <b>بانتظار مراجعة الشركة</b></p><p>تم تسجيل طلبك في قاعدة بيانات الشركة، وأصبحت القطعة محجوزة مؤقتاً لحين مراجعة الطلب.</p><div className="notice">رقم الطلب محفوظ في النظام. الطلب بانتظار مراجعة الشركة ولا يُعد عقد تمليك أو إيصال سداد.</div><button className="primary" onClick={()=>{setStep(0);setSelected(null);setAccepted(false);setIdFile("");setReceiptFile("");setName("");setPhone("");}}>بدء تجربة جديدة</button></section>}
         <div className="test-notice">طلب الحجز إلكتروني وقيد المراجعة، ولا يُعد عقد تمليك أو إيصال سداد.</div>
+        {!signedIn&&<section className="form-card auth-form" id="login-bottom">
+          <div className="section-kicker">تسجيل الدخول من أسفل الصفحة</div>
+          <h2>{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"دخول العميل"):"دخول إدارة الشركة والموظفين"}</h2>
+          <p className="sub">يمكنك استعراض المشروع وخطوات التملك دون تسجيل، ويلزم الدخول لحساب العميل لإرسال طلب الحجز ومتابعته.</p>
+          <div className="auth-choices compact">
+            <button type="button" className={authMode==="customer"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("customer");setAuthError("");setAuthAction("login");}}><strong>بوابة العميل</strong><small>الحجز ومتابعة الطلبات</small></button>
+            <button type="button" className={authMode==="admin"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("admin");setAuthError("");setAuthAction("login");}}><strong>إدارة الشركة</strong><small>دخول الموظفين والمالك</small></button>
+          </div>
+          {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} inputMode="tel" placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
+          <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
+          <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
+          {authError&&<div className="auth-error" role="alert">{authError}</div>}
+          <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authMode==="customer"&&authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authMode==="customer"&&authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
+          {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
+          <p className="auth-help">لا يمكن إنشاء حساب إداري من هذه الواجهة. حسابات الموظفين ينشئها مالك النظام.</p>
+        </section>}
       </>:signedRole==="owner"?<>
         <section className="form-card">
           <div className="section-kicker">مركز التحكم</div><h2>لوحة المالك الرئيسية</h2>
