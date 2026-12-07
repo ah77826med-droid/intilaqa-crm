@@ -15,6 +15,8 @@ export default function Home(){
   const [mode,setMode]=useState<"customer"|"admin">("customer");
   const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
   const [authEmail,setAuthEmail]=useState("");
+  const [otpPending,setOtpPending]=useState(false);
+  const [otpCode,setOtpCode]=useState("");
   const [authPassword,setAuthPassword]=useState("");
   const [authAction,setAuthAction]=useState<"login"|"register">("login");
   const [registerName,setRegisterName]=useState("");
@@ -189,17 +191,21 @@ export default function Home(){
   async function registerCustomer(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة.");return;}
-    const email=authEmail.trim().toLowerCase();
-    if(!registerName.trim()||!email||authPassword.length<8){setAuthError("أدخل الاسم والبريد وكلمة مرور من 8 أحرف على الأقل.");return;}
+    const phone=authEmail.replace(/[\\s()-]/g,"").replace(/^0(7\\d{8})$/,"+967$1");
+    const normalizedPhone=/^7\\d{8}$/.test(phone)?"+967"+phone:phone;
+    if(!registerName.trim()||!/^\\+\\d{8,15}$/.test(normalizedPhone)||authPassword.length<8){setAuthError("أدخل الاسم ورقم هاتف صحيحاً وكلمة مرور من 8 أحرف على الأقل.");return;}
     setAuthBusy(true);
     try{
-      const {data,error}=await supabase.auth.signUp({email,password:authPassword,options:{data:{full_name:registerName.trim(),phone:registerPhone.trim(),city:registerCity}}});
+      const {data,error}=await supabase.auth.signUp({phone:normalizedPhone,password:authPassword,options:{data:{full_name:registerName.trim(),phone:normalizedPhone,city:registerCity}}});
       if(error) throw error;
       if(data.session && data.user){
-        await ensureCustomerAccount(data.user.id,email,registerName.trim(),registerPhone.trim(),registerCity);
-        setAuthError("تم إنشاء الحساب. يمكنك الآن تسجيل الدخول.");
-      }else setAuthError("تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع لتسجيل الدخول.");
-      setAuthAction("login");
+        await ensureCustomerAccount(data.user.id,"",registerName.trim(),normalizedPhone,registerCity);
+        setAuthError("تم إنشاء الحساب برقم الهاتف بنجاح. يمكنك تسجيل الدخول.");
+        setAuthAction("login");
+      }else{
+        setOtpPending(true);
+        setAuthError("أرسلنا رمز تحقق برسالة SMS إلى رقمك. أدخل الرمز لإكمال إنشاء الحساب.");
+      }
     }catch(e){setAuthError(e instanceof Error?e.message:"تعذر إنشاء الحساب.");}
     finally{setAuthBusy(false);}
   }
