@@ -142,17 +142,6 @@ export default function Home(){
           <span className="auth-icon">▦</span><strong>إدارة الشركة</strong><small>إدارة المشاريع والقطع والحجوزات والموظفين والحسابات</small><b>دخول الإدارة والموظفين ←</b>
         </button>
       </div>
-      <div className="auth-form">
-        <div className="section-kicker">{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"تسجيل دخول العميل"):"تسجيل دخول الإدارة والموظفين"}</div>
-        <h2>{authMode==="customer"?(authAction==="register"?"أنشئ حسابك بالبريد الإلكتروني":"الدخول إلى حسابك"):"الدخول إلى لوحة الشركة"}</h2>
-        {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف (اختياري)<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
-        <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
-        <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
-        {authError&&<div className="auth-error" role="alert">{authError}</div>}
-        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
-        {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
-        <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
-      </div>
       <section className="form-card public-preview">
         <div className="section-kicker">تعرّف على مشاريعنا</div>
         <h2>المشاريع العقارية</h2>
@@ -171,6 +160,17 @@ export default function Home(){
         </div>
         <p className="notice">استعراض المشاريع وخطوات التملك متاح للجميع. يلزم تسجيل الدخول عند استخدام الخدمات الشخصية مثل متابعة الحجوزات والعقود والمدفوعات.</p>
       </section>
+      <div className="auth-form">
+        <div className="section-kicker">{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"تسجيل دخول العميل"):"تسجيل دخول الإدارة والموظفين"}</div>
+        <h2>{authMode==="customer"?(authAction==="register"?"أنشئ حسابك بالبريد الإلكتروني":"الدخول إلى حسابك"):"الدخول إلى لوحة الشركة"}</h2>
+        {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف (اختياري)<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
+        <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
+        <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
+        {authError&&<div className="auth-error" role="alert">{authError}</div>}
+        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
+        {authMode==="customer"&&<button type="button" className="back" onClick={()=>{setAuthAction(authAction==="login"?"register":"login");setAuthError("");}}>{authAction==="login"?"ليس لديك حساب؟ إنشاء حساب جديد":"لديك حساب؟ تسجيل الدخول"}</button>}
+        <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
+      </div>
       <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
     </section>
   </main>;
