@@ -58,6 +58,7 @@ export default function Home(){
   const [cloudLoading,setCloudLoading]=useState(false);
   const [myReservations,setMyReservations]=useState<any[]>([]);
   const [myInstallments,setMyInstallments]=useState<any[]>([]);
+  const [customerNotifications,setCustomerNotifications]=useState<any[]>([]);
   const [customerTab,setCustomerTab]=useState("overview");
   const [customerDataLoading,setCustomerDataLoading]=useState(false);
   const [adminReservations,setAdminReservations]=useState<any[]>([]);
@@ -87,6 +88,7 @@ export default function Home(){
             await ensureCustomerAccount(session.user.id,email,profile.full_name||"",String(session.user.user_metadata?.phone||""),String(session.user.user_metadata?.city||"الحديدة"));
             await refreshCustomerReservations();
             await refreshCustomerInstallments();
+            await refreshCustomerNotifications();
           }catch(e){if(alive)setNotice(e instanceof Error?e.message:"تعذر تحميل ملف العميل.");}
         }else{await refreshAdminReservations();}
         if(!alive)return;
@@ -185,6 +187,25 @@ export default function Home(){
       setMyReservations(data||[]);
     }catch(e){setNotice(e instanceof Error?e.message:"تعذر تحميل طلباتك.");}
     finally{setCustomerDataLoading(false);}
+  }
+  async function refreshCustomerNotifications(){
+    if(!supabase)return;
+    try{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user)return;
+      const {data:account,error:accountError}=await supabase.from("customer_accounts").select("id").eq("user_id",user.id).maybeSingle();
+      if(accountError)throw accountError;
+      if(!account){setCustomerNotifications([]);return;}
+      const {data,error}=await supabase.from("customer_notifications").select("id,title,message,notification_type,is_read,created_at,reservation_id").eq("customer_id",account.id).order("created_at",{ascending:false}).limit(50);
+      if(error)throw error;
+      setCustomerNotifications(data||[]);
+    }catch(e){setNotice(e instanceof Error?e.message:"تعذر تحميل إشعارات الحساب.");}
+  }
+  async function markCustomerNotificationRead(id:string){
+    if(!supabase)return;
+    const {error}=await supabase.from("customer_notifications").update({is_read:true}).eq("id",id);
+    if(error){setNotice(error.message);return;}
+    setCustomerNotifications(items=>items.map(item=>item.id===id?{...item,is_read:true}:item));
   }
   async function refreshCustomerInstallments(){
     if(!supabase)return;
@@ -361,6 +382,11 @@ export default function Home(){
         {signedIn&&signedRole==="customer"&&<section className="form-card">
           <div className="section-kicker">حساب العميل</div><h2>مرحباً {signedName}</h2>
           <div className="project-list">{[["overview","ملخص حسابي"],["requests","متابعة طلب الحجز"],["installments","مواعيد سداد الأقساط"],["assets","أصولي والقطع المحجوزة"]].map(([key,label])=><button key={key} className="mode" onClick={()=>{setCustomerTab(key);if(key==="requests")void refreshCustomerReservations();if(key==="installments"){void refreshCustomerReservations();void refreshCustomerInstallments();}if(key==="assets")void refreshCustomerReservations();}}>{label}</button>)}</div>
+           <div className="request">
+             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b>إشعارات حسابي</b><span className="status">{customerNotifications.filter(n=>!n.is_read).length} غير مقروء</span></div>
+             <button className="back" onClick={refreshCustomerNotifications}>تحديث الإشعارات</button>
+             {customerNotifications.length===0?<p className="empty">لا توجد إشعارات حالياً. سيصلك إشعار هنا عند اعتماد طلب الحجز.</p>:<div className="request-list">{customerNotifications.map(n=><article className="request" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString("ar-YE")}</small>{!n.is_read&&<button className="back" onClick={()=>markCustomerNotificationRead(n.id)}>تحديد كمقروء</button>}</article>)}</div>}
+           </div>
           {customerTab==="overview"&&<><div className="admin-stats"><div><b>{myReservations.length}</b><span>طلبات الحجز</span></div><div><b>{myReservations.filter(r=>["approved","converted"].includes(r.status)).length}</b><span>قطع معتمدة</span></div><div><b>{myInstallments.filter(i=>i.status!=="paid").length}</b><span>أقساط متبقية</span></div></div><p className="sub">تابع طلباتك ومواعيد السداد والقطع التي تم اعتماد حجزها باسمك.</p></>}
           {customerTab==="requests"&&<><h3>حالة طلبات الحجز</h3>{customerDataLoading?<div className="empty">جارٍ تحميل طلباتك...</div>:myReservations.length===0?<div className="empty">لا توجد طلبات حجز مسجلة على حسابك.</div>:<div className="request-list">{myReservations.map(r=><article className="request" key={r.id}><b>{r.plots?.projects?.name||"مشروع إنطلاقة"}</b><p>بلك {r.plots?.block_no||"—"} · قطعة {r.plots?.plot_code||"—"} · {r.plots?.area_m2||"—"} م²</p><p>تاريخ الطلب: {new Date(r.created_at).toLocaleDateString("ar-YE")}</p><span className="status">{({pending_review:"بانتظار مراجعة الشركة",approved:"تم اعتماد الحجز",rejected:"تم رفض الطلب",cancelled:"ملغي",converted:"تم استكمال التملك"} as Record<string,string>)[r.status]||r.status}</span></article>)}</div>}</>}
           {customerTab==="installments"&&<><h3>كشف مواعيد سداد الأقساط</h3>{myInstallments.length===0?<div className="empty">لم تصدر إدارة الشركة جدول أقساط لحسابك حتى الآن. سيظهر هنا تاريخ الاستحقاق والمبلغ وحالة كل قسط بعد إدخال الجدول واعتماده.</div>:<div className="request-list">{myInstallments.map(i=><article className="request" key={i.id}><p><b>{i.installment_type==="down_payment"?"الدفعة الأولى":`القسط الشهري رقم ${i.installment_no||"—"} من 100`}</b></p><p>موعد السداد: <b>{new Date(i.due_date+"T00:00:00").toLocaleDateString("ar-YE")}</b></p><p>المبلغ: <b>{money(Number(i.amount_yer))}</b></p>{i.status==="paid"&&i.paid_at&&<p>تاريخ السداد: {new Date(i.paid_at).toLocaleDateString("ar-YE")}</p>}<span className="status">{({due:"مستحق",partially_paid:"مسدد جزئياً",paid:"مسدد",overdue:"متأخر"} as Record<string,string>)[i.status]||i.status}</span></article>)}</div>}</>}
