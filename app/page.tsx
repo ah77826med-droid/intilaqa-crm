@@ -212,17 +212,20 @@ export default function Home(){
   async function signIn(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة. يرجى مراجعة إعدادات البناء.");return;}
-    if(!authEmail.trim()||!authPassword){setAuthError("أدخل البريد الإلكتروني وكلمة المرور.");return;}
+    if(!authEmail.trim()||!authPassword){setAuthError(authMode==="customer"?"أدخل رقم الهاتف وكلمة المرور.":"أدخل البريد الإلكتروني وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
+      const rawPhone=authEmail.replace(/[\\s()-]/g,"").replace(/^0(7\\d{8})$/,"+967$1");
+      const phone=/^7\\d{8}$/.test(rawPhone)?"+967"+rawPhone:rawPhone;
+      if(authMode==="customer"&&!/^\\+\\d{8,15}$/.test(phone))throw new Error("أدخل رقم هاتف صحيحاً مثل 7xxxxxxxx أو +9677xxxxxxxx.");
       const email=authEmail.trim().toLowerCase();
-      const {data,error}=await supabase.auth.signInWithPassword({email,password:authPassword});
+      const {data,error}=await supabase.auth.signInWithPassword(authMode==="customer"?{phone,password:authPassword}:{email,password:authPassword});
       if(error) throw error;
       const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
       if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
       if(!profile?.active) throw new Error("هذا الحساب موقوف. يرجى التواصل مع إدارة الشركة.");
       if(profile.role==="customer"){
-        await ensureCustomerAccount(data.user.id,email,profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
+        await ensureCustomerAccount(data.user.id,"",profile.full_name||String(data.user.user_metadata?.full_name||""),String(data.user.phone||data.user.user_metadata?.phone||""),String(data.user.user_metadata?.city||"الحديدة"));
         await refreshCustomerReservations();
         await refreshCustomerInstallments();
       }
@@ -230,7 +233,7 @@ export default function Home(){
       if(staff) await refreshAdminReservations();
       if(authMode==="admin"&&!staff) throw new Error("هذا الحساب ليس لديه صلاحية دخول إدارة الشركة.");
       if(authMode==="customer"&&staff) throw new Error("هذا حساب موظف. اختر بوابة إدارة الشركة.");
-      setSignedName(profile.full_name||data.user.email||"مستخدم إنطلاقة");
+      setSignedName(profile.full_name||data.user.email||data.user.phone||"مستخدم إنطلاقة");
       setSignedRole(profile.role);
       setMode(staff?"admin":"customer");
       setSignedIn(true);
@@ -341,8 +344,8 @@ export default function Home(){
             <button type="button" className={authMode==="customer"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("customer");setAuthError("");setAuthAction("login");}}><strong>بوابة العميل</strong><small>الحجز ومتابعة الطلبات</small></button>
             <button type="button" className={authMode==="admin"?"auth-choice selected":"auth-choice"} onClick={()=>{setAuthMode("admin");setAuthError("");setAuthAction("login");}}><strong>إدارة الشركة</strong><small>دخول الموظفين والمالك</small></button>
           </div>
-          {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>رقم الهاتف<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} inputMode="tel" placeholder="رقم التواصل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
-          <label>البريد الإلكتروني<input type="email" autoComplete="username" inputMode="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
+          {authMode==="customer"&&authAction==="register"&&<><label>الاسم الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الكامل"/></label><label>المدينة<select value={registerCity} onChange={e=>setRegisterCity(e.target.value)}><option>الحديدة</option><option>صنعاء</option><option>تعز</option><option>إب</option><option>أخرى</option></select></label></>}
+          <label>{authMode==="customer"?"رقم الهاتف":"البريد الإلكتروني"}<input type={authMode==="customer"?"tel":"email"} autoComplete="username" inputMode={authMode==="customer"?"tel":"email"} value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder={authMode==="customer"?"+9677xxxxxxxx أو 7xxxxxxxx":"name@example.com"}/></label>
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
           {authError&&<div className="auth-error" role="alert">{authError}</div>}
           <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword||(authAction==="register"&&!registerName.trim())} onClick={authMode==="customer"&&authAction==="register"?registerCustomer:signIn}>{authBusy?"جارٍ التنفيذ...":(authMode==="customer"&&authAction==="register"?"إنشاء حساب العميل":"تسجيل الدخول")}</button>
