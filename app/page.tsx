@@ -17,7 +17,7 @@ const money=(n:number)=>new Intl.NumberFormat("ar-YE").format(n)+" ر.ي";
 export default function Home(){
   const [mode,setMode]=useState<"customer"|"admin">("customer");
   const [authMode,setAuthMode]=useState<"customer"|"admin">("customer");
-  const [authEmail,setAuthEmail]=useState("");
+  const [authPhone,setAuthPhone]=useState("");
   const [authPassword,setAuthPassword]=useState("");
   const [authBusy,setAuthBusy]=useState(false);
   const [authError,setAuthError]=useState("");
@@ -49,10 +49,10 @@ export default function Home(){
   async function signIn(){
     setAuthError("");
     if(!supabase){setAuthError("إعدادات الاتصال بقاعدة البيانات غير مكتملة. يرجى مراجعة إعدادات البناء.");return;}
-    if(!authEmail.trim()||!authPassword){setAuthError("أدخل البريد الإلكتروني أو رقم الهاتف وكلمة المرور.");return;}
+    if(!authPhone.trim()||!authPassword){setAuthError("أدخل رقم الهاتف وكلمة المرور.");return;}
     setAuthBusy(true);
     try{
-      const {data,error}=await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+      const rawPhone=authPhone.replace(/[\\s()-]/g,"");\n      const phone=rawPhone.startsWith("+")?rawPhone:(rawPhone.startsWith("967")?"+"+rawPhone:"+967"+rawPhone.replace(/^0/,""));\n      const {data,error}=await supabase.auth.signInWithPassword({phone,password:authPassword});
       if(error) throw error;
       const {data:profile,error:profileError}=await supabase.from("profiles").select("full_name,role,active").eq("id",data.user.id).single();
       if(profileError) throw new Error("تم تسجيل الدخول لكن تعذر قراءة ملف الحساب. راجع إعدادات صلاحيات profiles.");
@@ -60,7 +60,7 @@ export default function Home(){
       const staff=profile.role!=="customer";
       if(authMode==="admin"&&!staff) throw new Error("هذا الحساب ليس لديه صلاحية دخول إدارة الشركة.");
       if(authMode==="customer"&&staff) throw new Error("هذا حساب موظف. اختر بوابة إدارة الشركة.");
-      setSignedName(profile.full_name||data.user.email||"مستخدم إنطلاقة");
+      setSignedName(profile.full_name||data.user.phone||"مستخدم إنطلاقة");
       setSignedRole(profile.role);
       setMode(staff?"admin":"customer");
       setSignedIn(true);
@@ -72,7 +72,7 @@ export default function Home(){
   }
   async function signOut(){
     if(supabase) await supabase.auth.signOut();
-    setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthEmail("");setStep(0);setSelected(null);
+    setSignedIn(false);setSignedName("");setSignedRole("");setAuthPassword("");setAuthPhone("");setStep(0);setSelected(null);
   }
   function submit(){
     if(!selected||!name.trim()||!phone.trim()||!accepted||!idFile||!receiptFile){setNotice("أكمل البيانات والموافقة وارفق اسمي الملفين التجريبيين قبل الإرسال.");return;}
@@ -105,10 +105,10 @@ export default function Home(){
       <div className="auth-form">
         <div className="section-kicker">{authMode==="customer"?"تسجيل دخول العميل":"تسجيل دخول الإدارة والموظفين"}</div>
         <h2>{authMode==="customer"?"الدخول إلى حسابك":"الدخول إلى لوحة الشركة"}</h2>
-        <label>البريد الإلكتروني<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="name@example.com"/></label>
+        <label>رقم الهاتف<input type="tel" autoComplete="username" inputMode="tel" value={authPhone} onChange={e=>setAuthPhone(e.target.value)} placeholder="7XXXXXXXX أو +9677XXXXXXXX"/></label>
         <label>كلمة المرور<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="أدخل كلمة المرور"/></label>
         {authError&&<div className="auth-error" role="alert">{authError}</div>}
-        <button className="primary auth-submit" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signIn}>{authBusy?"جارٍ التحقق...":"تسجيل الدخول"}</button>
+        <button className="primary auth-submit" disabled={authBusy||!authPhone.trim()||!authPassword} onClick={signIn}>{authBusy?"جارٍ التحقق...":"تسجيل الدخول"}</button>
         <p className="auth-help">إذا لم يكن لديك حساب، تواصل مع الشركة لإنشاء حساب وتحديد الصلاحيات. لا يمكن إنشاء حساب إداري من هذه الصفحة.</p>
       </div>
       <div className="auth-footer">INTILAQA CRM · دخول آمن حسب صلاحية الحساب</div>
