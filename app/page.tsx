@@ -143,22 +143,40 @@ export default function Home(){
         </button>
       </div>
       <section className="form-card public-preview">
-        <div className="section-kicker">تعرّف على مشاريعنا</div>
-        <h2>المشاريع العقارية</h2>
-        <p className="sub">يمكنك استعراض المشاريع المتاحة والتعرّف عليها دون إنشاء حساب أو تسجيل دخول.</p>
-        {publicProjectsLoading?<div className="empty">جارٍ تحميل المشاريع...</div>:publicProjects.length===0?<div className="empty">لا توجد مشاريع منشورة حالياً. سيتم عرض المشاريع هنا بعد إضافتها وتفعيل نشرها من إدارة الشركة.</div>:<div className="project-list">{publicProjects.map(item=><article className="project-card" key={item.id}><div className="project-info"><span className="status">مشروع متاح للتعرّف</span><h3>{item.name}</h3><p>{item.city}{item.description?" · "+item.description:""}</p></div></article>)}</div>}
+        <div className="section-kicker">مشروع مميز</div>
+        <h2>مشروع الارتقاء العقاري بالحديدة</h2>
+        <p className="sub">محافظة الحديدة · شمال شرق شارع جيزان · على شارع 160 متراً، الشارع التجاري والاقتصادي الجديد الرابط بين شارع جيزان وكيلو 16.</p>
+        <div className="project-list">
+          <article className="project-card"><div className="project-info"><span className="status">الموقع</span><h3>موقع استراتيجي على شارع 160 متراً</h3><p>واجهة على الشارع التجاري والاقتصادي الجديد الذي يربط شارع جيزان بكيلو 16.</p></div></article>
+        </div>
+        <h3>أسعار ومساحات الأراضي</h3>
+        <div className="project-list">
+          <article className="project-card"><div className="project-info"><h3>3 لبن · 132 م²</h3><p>شارع 10 م · السعر 1,320,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 13,000 ريال</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>4 لبن · 176 م²</h3><p>شارع 10 م · السعر 1,760,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 17,400 ريال</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>4 لبن · 176 م²</h3><p>شارع 12 م · السعر 2,000,000 ريال · الدفعة الأولى 20,000 ريال · القسط الشهري 20,000 ريال</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 12 م · السعر 2,500,000 ريال · الدفعة الأولى 25,000 ريال · القسط الشهري 25,000 ريال</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 14 م · السعر 2,700,000 ريال · الدفعة الأولى 27,000 ريال · القسط الشهري 27,000 ريال</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>5 لبن · 220 م²</h3><p>شارع 16 م · السعر 2,900,000 ريال · الدفعة الأولى 29,000 ريال · القسط الشهري 29,000 ريال</p></div></article>
+        </div>
+        <p className="notice">الأسعار وخطط السداد المعروضة وفق التفاصيل المقدمة من الشركة، ويجب التأكد من توفر القطعة والسعر النهائي قبل الحجز.</p>
       </section>
       <section className="form-card public-steps">
         <div className="section-kicker">رحلتك نحو التملك</div>
-        <h2>خطوات التملك</h2>
+        <h2>خطوات التملك في مشروع الارتقاء</h2>
         <div className="steps-list">
-          <article><b>1</b><div><strong>استعراض المشاريع</strong><p>تعرّف على المشاريع ومواقعها وتفاصيلها المنشورة.</p></div></article>
-          <article><b>2</b><div><strong>اختيار قطعة الأرض</strong><p>راجع المساحة والموقع والسعر وخطة السداد المعلنة.</p></div></article>
-          <article><b>3</b><div><strong>التواصل مع الشركة</strong><p>اطلب معاينة المشروع وتأكد من توفر القطعة وشروط التملك.</p></div></article>
-          <article><b>4</b><div><strong>استكمال إجراءات الحجز</strong><p>قدّم بياناتك ومستنداتك عبر القنوات الرسمية بعد التأكد من التفاصيل.</p></div></article>
-          <article><b>5</b><div><strong>مراجعة العقد واستلام الوثائق</strong><p>راجع العقد والدفعات والوثائق الرسمية قبل التوقيع والسداد.</p></div></article>
+          <article><b>1</b><div><strong>اختيار قطعة الأرض</strong><p>اختر قطعة الأرض المناسبة لك من المخطط المعتمد للمشروع.</p></div></article>
+          <article><b>2</b><div><strong>زيارة المركز أو إتمام الإجراءات عن بُعد</strong><p>زر المركز الرئيسي في صنعاء أو فرع الحديدة، مع إحضار مبلغ الدفعة الأولى وصورة الجواز أو البطاقة الشخصية. وإذا تعذّر حضورك، يمكنك إرسال شخص من طرفك، أو إرسال صورة الوثيقة عبر واتساب وإيداع الدفعة الأولى في حساب الشركة.</p></div></article>
+          <article><b>3</b><div><strong>تحرير عقد التمليك وسند القبض</strong><p>يُحرر عقد تمليك يضمن حقوق الطرفين، مع سند قبض بالدفعة الأولى. وعند تعذّر الحضور، يمكن إرسال العقد وسند القبض بصيغة PDF بعد استكمال الإجراءات.</p></div></article>
+          <article><b>4</b><div><strong>استلام قطعة الأرض</strong><p>يمكنك النزول إلى أرض المشروع واستلام قطعتك في الوقت المناسب لك، ولك حرية تسويرها أو البناء عليها أو الاحتفاظ بها.</p></div></article>
+          <article><b>5</b><div><strong>استلام البصيرة مباشرة عند توفر الضمين التجاري</strong><p>إذا رغبت باستلام البصيرة مباشرة، يتم إحضار ضمين تجاري يضمن سداد بقية الأقساط، ثم تُحرر البصيرة وتُعمد وتُسلّم لك.</p></div></article>
+          <article><b>6</b><div><strong>في حال عدم توفر ضمين تجاري</strong><p>تستلم أرضك بعقد تمليك وسند قبض يضمنان حقوق الطرفين، ويمكنك البناء أو التسوير أو التصرف بالأرض.</p></div></article>
         </div>
-        <p className="notice">استعراض المشاريع وخطوات التملك متاح للجميع. يلزم تسجيل الدخول عند استخدام الخدمات الشخصية مثل متابعة الحجوزات والعقود والمدفوعات.</p>
+        <h3>عناوين مراكز الشركة</h3>
+        <div className="project-list">
+          <article className="project-card"><div className="project-info"><h3>المركز الرئيسي – صنعاء</h3><p>جولة مذبح، شارع الثلاثين، بداية نفق جسر مذبح من جهة الدائري، تحت صالة قصر الذهب – مجموعة إنطلاقة.</p></div></article>
+          <article className="project-card"><div className="project-info"><h3>فرع الحديدة</h3><p>شارع الثلاثين، بجوار ردسي مول، بجانب المدينة الطبية – مجموعة إنطلاقة للاستثمار العقاري.</p></div></article>
+        </div>
+        <p className="notice">يمكن للجميع استعراض تفاصيل المشروع وخطوات التملك دون تسجيل دخول. يلزم تسجيل الدخول للخدمات الشخصية مثل متابعة الحجوزات والعقود والمدفوعات. يرجى التأكد من توفر القطعة والوثائق والشروط النهائية مباشرة مع الشركة قبل الدفع أو التوقيع.</p>
       </section>
       <div className="auth-form">
         <div className="section-kicker">{authMode==="customer"?(authAction==="register"?"إنشاء حساب عميل":"تسجيل دخول العميل"):"تسجيل دخول الإدارة والموظفين"}</div>
